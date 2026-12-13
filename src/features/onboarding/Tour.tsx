@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { useApp, usePrefs } from '@/store';
@@ -8,6 +9,7 @@ import { homeView } from '@/app/nav';
 import { isSupervisor } from '@/domain/permissions';
 import { Button } from '@/components/ui/primitives';
 import { useBreakpoint } from '@/lib/useMedia';
+import { placeCard, spotlightBox, type Box } from './tourPlacement';
 
 interface Step {
   target?: string;
@@ -34,28 +36,72 @@ function stepsFor(sup: boolean, phone: boolean): Step[] {
   ];
 }
 
-function useRect(target: string | undefined, step: number) {
-  const [rect, setRect] = useState<DOMRect | null>(null);
-  const measure = useCallback(() => {
-    if (!target) return setRect(null);
-    const els = Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${target}"]`));
-    const el = els.find((e) => {
-      const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0;
-    });
-    if (!el) return setRect(null);
-    el.scrollIntoView({ block: 'nearest', behavior: 'auto' });
-    setRect(el.getBoundingClientRect());
-  }, [target]);
+/**
+ * Follows the target element live: finds it (waiting for the view to render), scrolls it into
+ * view once per step, then re-reads its rect every animation frame while the tour is open, so the
+ * spotlight stays glued to it through scrolling, resize, zoom, sidebar collapse and layout shifts.
+ */
+function useTrackedRect(target: string | undefined, step: number, reduceMotion: boolean) {
+  const [rect, setRect] = useState<Box | null>(null);
+  const [viewport, setViewport] = useState({ w: window.innerWidth, h: window.innerHeight });
   useLayoutEffect(() => {
-    const t = window.setTimeout(measure, 60);
-    window.addEventListener('resize', measure);
-    return () => {
-      window.clearTimeout(t);
-      window.removeEventListener('resize', measure);
+    let raf = 0;
+    let el: HTMLElement | null = null;
+    let scrolled = false;
+    let last = '';
+    const started = performance.now();
+    const find = () => {
+      const els = Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${target}"]`));
+      return (
+        els.find((e) => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        }) ?? null
+      );
     };
-  }, [measure, step]);
-  return rect;
+    const tick = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      if (!target) {
+        const key = `none|${vw}|${vh}`;
+        if (key !== last) {
+          last = key;
+          setRect(null);
+          setViewport({ w: vw, h: vh });
+        }
+      } else {
+        if (!el || !el.isConnected) el = find();
+        if (el && !scrolled) {
+          scrolled = true;
+          el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+        }
+        const r = el?.getBoundingClientRect();
+        const box = r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+        // Give the view up to 1.5 s to render the target before falling back to a centred card.
+        const key = box ? `${Math.round(box.left)}|${Math.round(box.top)}|${Math.round(box.width)}|${Math.round(box.height)}|${vw}|${vh}` : performance.now() - started > 1500 ? `none|${vw}|${vh}` : last;
+        if (key !== last) {
+          last = key;
+          setRect(box);
+          setViewport({ w: vw, h: vh });
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    setRect(null);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, step, reduceMotion]);
+  return { rect, viewport };
+}
+
+/** While the tour is open the page can't scroll (programmatic scrolling to targets still works). */
+function useScrollLock(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const root = document.documentElement;
+    root.classList.add('tour-lock');
+    return () => root.classList.remove('tour-lock');
+  }, [active]);
 }
 
 export function Tour() {
@@ -69,7 +115,12 @@ export function Tour() {
   const [i, setI] = useState(0);
   const steps = stepsFor(isSupervisor(user), bp === 'phone');
   const step = steps[i];
-  const rect = useRect(open ? step?.target : undefined, i);
+  const reduce = !!useReducedMotion();
+  const { rect, viewport } = useTrackedRect(open ? step?.target : undefined, i, reduce);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const [cardH, setCardH] = useState(190);
+  useScrollLock(open);
 
   // First run: open once a name is picked and a plan is loaded.
   useEffect(() => {
@@ -103,38 +154,67 @@ export function Tour() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, steps.length]);
 
+  // Measure the real card height so placement never overlaps the target.
+  useLayoutEffect(() => {
+    const h = cardRef.current?.offsetHeight;
+    if (h && Math.abs(h - cardH) > 1) setCardH(h);
+  });
+
+  // Wheel / touch on the dimmed backdrop must not scroll anything underneath.
+  useEffect(() => {
+    const el = overlayRef.current;
+    if (!open || !el) return;
+    const stop = (e: Event) => {
+      if (cardRef.current?.contains(e.target as Node)) return;
+      e.preventDefault();
+    };
+    el.addEventListener('wheel', stop, { passive: false });
+    el.addEventListener('touchmove', stop, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', stop);
+      el.removeEventListener('touchmove', stop);
+    };
+  }, [open, i]);
+
+  // Keyboard focus moves into the card and returns afterwards.
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const t = window.setTimeout(() => cardRef.current?.focus(), 30);
+    return () => {
+      window.clearTimeout(t);
+      prev?.focus?.();
+    };
+  }, [open]);
+
   if (!open || !step) return null;
 
-  const pad = 8;
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const cardW = Math.min(360, vw - 24);
-  let cardStyle: React.CSSProperties;
-  if (bp === 'phone' || !rect) {
-    cardStyle = rect || bp === 'phone' ? { left: 12, right: 12, bottom: `calc(84px + env(safe-area-inset-bottom))` } : { left: (vw - cardW) / 2, top: Math.max(24, vh / 2 - 120), width: cardW };
-    // Phone: card at the bottom, unless the highlighted element sits in the lower half.
-    if (bp === 'phone' && rect && rect.top + rect.height / 2 > vh / 2) cardStyle = { left: 12, right: 12, top: 72 };
-  } else {
-    const below = rect.bottom + pad + 12;
-    const fitsBelow = below + 200 < vh;
-    const left = Math.min(Math.max(12, rect.left), vw - cardW - 12);
-    const rightOf = rect.right + 16;
-    if (rect.height > vh * 0.5 && rightOf + cardW < vw) cardStyle = { left: rightOf, top: Math.max(24, rect.top + 40), width: cardW };
-    else cardStyle = fitsBelow ? { left, top: below, width: cardW } : { left, top: Math.max(12, rect.top - pad - 212), width: cardW };
-  }
+  const phone = bp === 'phone';
+  const spot = rect ? spotlightBox(rect, viewport.w, viewport.h) : null;
+  const pos = placeCard(spot, { width: 360, height: cardH }, viewport.w, viewport.h, { phone, bottomInset: phone ? 84 : 12 });
+  const cardStyle: React.CSSProperties = { left: pos.left, top: pos.top, width: pos.width };
 
   return createPortal(
-    <div className="fixed inset-0 z-[90]" role="dialog" aria-modal="true" aria-labelledby="tour-title">
-      {rect ? (
+    <div ref={overlayRef} className="fixed inset-0 z-[90] overscroll-none" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body" data-testid="tour">
+      {spot ? (
         <div
-          className="pointer-events-none absolute rounded-2xl ring-2 ring-brand-500 transition-all duration-200 motion-reduce:transition-none"
-          style={{ left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, boxShadow: '0 0 0 9999px rgb(15 20 35 / 0.55)' }}
+          data-testid="tour-spotlight"
+          className="pointer-events-none absolute rounded-2xl ring-2 ring-brand-500"
+          style={{ left: spot.left, top: spot.top, width: spot.width, height: spot.height, boxShadow: '0 0 0 9999px rgb(15 20 35 / 0.55)' }}
         />
       ) : (
         <div className="absolute inset-0 bg-ink-900/55" />
       )}
       <div className="absolute inset-0" onClick={close} aria-hidden />
-      <div className="absolute rounded-2xl border border-line bg-surface p-4 shadow-pop animate-pop-in" style={cardStyle}>
+      <div
+        ref={cardRef}
+        tabIndex={-1}
+        data-testid="tour-card"
+        data-placement={pos.placement}
+        data-target={step.target ?? ''}
+        className="absolute rounded-2xl border border-line bg-surface p-4 shadow-pop outline-none animate-pop-in motion-reduce:animate-none"
+        style={cardStyle}
+      >
         <div className="mb-1 flex items-center justify-between">
           <span className="text-xs font-semibold text-brand-700 dark:text-brand-300">
             Step {i + 1} of {steps.length}
@@ -146,7 +226,9 @@ export function Tour() {
         <h2 id="tour-title" className="text-base font-semibold">
           {step.title}
         </h2>
-        <p className="mt-1 text-sm leading-relaxed text-fg-muted">{step.body}</p>
+        <p id="tour-body" className="mt-1 text-sm leading-relaxed text-fg-muted">
+          {step.body}
+        </p>
         <div className="mt-3 flex items-center gap-2">
           <div className="mr-auto flex gap-1" aria-hidden>
             {steps.map((_, k) => (

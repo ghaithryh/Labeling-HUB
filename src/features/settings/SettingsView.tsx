@@ -1,10 +1,10 @@
-import { Keyboard, Monitor, Moon, PartyPopper, Presentation, Sun, UserRound, Compass, CalendarClock, ShieldCheck } from 'lucide-react';
+import { useThemeToggle } from '@/app/theme';
+import { Keyboard, PartyPopper, Presentation, Sun, UserRound, Compass, CalendarClock, ShieldCheck } from 'lucide-react';
 import { useApp } from '@/store';
 import { useUI } from '@/store/ui';
-import { Button, Card, CardHeader, Input, Segmented, Switch } from '@/components/ui/primitives';
+import { Button, Card, CardHeader, Input, Switch } from '@/components/ui/primitives';
 import { Avatar } from '@/components/Avatar';
 import { navigate } from '@/app/router';
-import type { ThemeMode } from '@/store/types';
 
 function NumberSetting({ id, label, hint, value, min, max, onChange }: { id: string; label: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
   return (
@@ -48,6 +48,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 export function SettingsView() {
   const settings = useApp((s) => s.settings);
   const setSettings = useApp((s) => s.setSettings);
+  const { followSystem } = useThemeToggle();
   const user = useApp((s) => s.user);
   const presentation = useApp((s) => s.presentation);
   const set = useUI((s) => s.set);
@@ -59,16 +60,8 @@ export function SettingsView() {
         <Card>
           <CardHeader title="Appearance" icon={<Sun className="h-4 w-4" />} />
           <div className="divide-y divide-line px-4 pb-2 sm:px-5">
-            <Row label="Theme">
-              <Segmented<ThemeMode>
-                value={settings.theme}
-                onChange={(v) => setSettings({ theme: v })}
-                options={[
-                  { value: 'light', label: <span className="flex items-center gap-1.5"><Sun className="h-3.5 w-3.5" />Light</span> },
-                  { value: 'dark', label: <span className="flex items-center gap-1.5"><Moon className="h-3.5 w-3.5" />Dark</span> },
-                  { value: 'system', label: <span className="flex items-center gap-1.5"><Monitor className="h-3.5 w-3.5" />System</span> },
-                ]}
-              />
+            <Row label="Follow my device's theme" hint="On: light or dark follows your system setting. The sun/moon button in the top bar switches manually and turns this off.">
+              <Switch id="set-follow-system" checked={settings.theme === 'system'} onChange={followSystem} label="Follow system theme" />
             </Row>
             <Row label="Confetti when a task is completed" hint="A small burst. Always off when your device asks for reduced motion.">
               <Switch id="set-confetti" checked={settings.confetti} onChange={(v) => setSettings({ confetti: v })} label="Confetti" />

@@ -174,3 +174,32 @@
 .print-only {
   display: none;
 }
+
+/* Guided tour: freeze user scrolling while open (programmatic scrolling to each target still works). */
+html.tour-lock,
+html.tour-lock body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+html.tour-lock #main,
+html.tour-lock [data-scroll-root] {
+  overflow: hidden !important;
+  scrollbar-gutter: stable;
+}
+
+/*
+ * The dot after "hikma" is always Hikma red: a fixed colour, not a theme token, so light/dark
+ * themes, forced-colours/high-contrast mode and print settings can't change it. Replace the value
+ * here if an approved logo asset or brand colour is supplied.
+ */
+:root {
+  --hikma-red: #ff5c57;
+}
+.hikma-dot {
+  color: var(--hikma-red) !important;
+  -webkit-text-fill-color: var(--hikma-red);
+  forced-color-adjust: none;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+  filter: none;
+}
