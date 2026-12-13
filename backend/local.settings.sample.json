@@ -1,0 +1,19 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "ENTRA_TENANT_ID": "<tenant GUID>",
+    "API_AUDIENCE": "api://<api app registration client id>",
+    "ALLOWED_ORIGIN": "https://<your-static-web-app>.azurestaticapps.net",
+    "SP_SITE_ID": "<host>,<site collection id>,<site id>",
+    "SP_TASKS_LIST_ID": "<list GUID>",
+    "SP_AUDIT_LIST_ID": "<list GUID>",
+    "SP_REQUESTS_LIST_ID": "<list GUID>",
+    "WORKBOOK_DRIVE_ID": "<drive id>",
+    "WORKBOOK_ITEM_ID": "<drive item id>",
+    "WORKBOOK_SHEET": "<sheet name>",
+    "STATE_STORAGE_ACCOUNT": "<storage account name>",
+    "MEMBER_DIRECTORY": "{\"<entra object id>\": \"<member name>\"}"
+  }
+}

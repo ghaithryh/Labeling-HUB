@@ -13,12 +13,13 @@ import { MILESTONE_LABELS, type MilestoneKey, type Task } from '@/domain/types';
 import type { FieldChange } from '@/domain/changes';
 import { Avatar } from '@/components/Avatar';
 import { CountryChips, DeadlineChip } from '@/components/task-bits';
+import { DeliverableChips, ProgressText } from '@/components/deliverables';
 import { Button, Checkbox, Segmented, toneDot } from '@/components/ui/primitives';
 import { Sheet } from '@/components/ui/overlays';
 import { toast } from '@/components/ui/toast';
 
 const COLUMN_HINT: Record<BoardColumn, string> = {
-  'Awaiting CMC': 'Pending with RA',
+  'Awaiting CMC': 'Planned · not active until CMC is received',
   'Ready to prepare': 'Labeling to request mockup',
   'Awaiting design': 'Pending with Design',
   'Ready for review': 'Labeling to send to SR / PV',
@@ -59,11 +60,14 @@ function CardBody({ t, d, showAssignee }: { t: Task; d: Derived; showAssignee: b
         <p className="line-clamp-2 min-w-0 flex-1 text-[13px] font-semibold leading-snug text-fg">{t.productName}</p>
         {showAssignee && <Avatar name={t.assignee} size="xs" />}
       </div>
+      <DeliverableChips task={t} size="xs" className="mt-1.5" />
       <CountryChips countries={t.countries} max={2} className="mt-1.5" />
       <div className="mt-2 flex items-center gap-1.5">
         <DeadlineChip deadline={t.deadline} d={d} compact />
         {d.stage.startsWith('Awaiting S') || d.stage === 'Awaiting PV' ? <span className="text-[11px] font-medium text-st-pink-fg">{d.stage.replace('Awaiting ', '')}</span> : null}
-        <span className="tnum ml-auto text-[11px] font-medium text-fg-muted">{d.deliverables} docs</span>
+        <span className="tnum ml-auto text-[11px] font-medium text-fg-muted" title={`${d.deliverables} documents`}>
+          <ProgressText task={t} />
+        </span>
       </div>
     </>
   );

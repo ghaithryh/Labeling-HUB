@@ -20,9 +20,14 @@ import {
   UserRoundPen,
   X,
   Accessibility,
+  PackageOpen,
+  TriangleAlert,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useApp } from '@/store';
+import { CMC_AMBIGUITY_MESSAGE } from '@/domain/lifecycle';
+import { deliverableProgress, describeDeliverableChange, effectiveDeliverable } from '@/domain/deliverables';
+import { DeliverableChip, DeliverableChips, DeliverablePopover } from '@/components/deliverables';
 import { useDerivedMap } from '@/store/derived';
 import { useUI } from '@/store/ui';
 import { Avatar } from '@/components/Avatar';
@@ -62,17 +67,20 @@ function KeyDate({ label, value, onChange, editable, emphasis, hint }: { label: 
 
 function DocsTab({ task, editable }: { task: Task; editable: boolean }) {
   const total = DOC_KEYS.reduce((s, k) => s + task.docs[k], 0);
+  const p = deliverableProgress(task);
   const set = (k: (typeof DOC_KEYS)[number], v: number) => actions.update(task, [{ field: `docs.${k}`, value: Math.max(0, v) }], `${DOC_LABELS[k]} → ${Math.max(0, v)}`);
   return (
     <div>
-      <div className="mb-4 flex items-end justify-between rounded-xl bg-surface-2 p-4">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 rounded-xl bg-surface-2 p-4">
         <div>
-          <div className="text-xs font-medium text-fg-muted">Total deliverables</div>
-          <motion.div key={total} initial={{ scale: 1.15, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} className="tnum text-3xl font-semibold text-fg">
-            {total}
+          <div className="text-xs font-medium text-fg-muted">Deliverables completed</div>
+          <motion.div key={`${p.done}/${p.total}`} initial={{ scale: 1.1, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} className="tnum text-3xl font-semibold text-fg">
+            {p.done} <span className="text-lg font-medium text-fg-muted">of {p.total}</span>
           </motion.div>
+          <p className="mt-0.5 text-[11px] text-fg-subtle">Progress never completes the task on its own.</p>
         </div>
         <div className="text-right text-xs text-fg-muted">
+          <div className="tnum text-sm font-semibold text-fg">{total} documents</div>
           {DOC_KEYS.filter((k) => task.docs[k])
             .map((k) => `${task.docs[k]} ${DOC_LABELS[k]}`)
             .join(' · ') || 'None yet'}
@@ -81,11 +89,24 @@ function DocsTab({ task, editable }: { task: Task; editable: boolean }) {
       <ul className="divide-y divide-line rounded-xl border border-line">
         {DOC_KEYS.map((k) => {
           const raw = task.raw?.[`docs.${k}`];
+          const applies = task.docs[k] > 0 || !!task.dl?.[k];
+          const dv = effectiveDeliverable(task, k);
           return (
-            <li key={k} className="flex items-center justify-between gap-3 px-3 py-2">
-              <div>
+            <li key={k} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2">
+              <div className="min-w-0">
                 <span className="text-sm font-medium text-fg">{DOC_LABELS[k]}</span>
                 {raw !== undefined && <span className="ml-2 text-[11px] text-fg-muted">Excel: “{String(raw)}”</span>}
+                {applies ? (
+                  <div className="mt-1">
+                    <DeliverablePopover task={task} dkey={k}>
+                      <button type="button" aria-label={`${DOC_LABELS[k]}: ${dv.status}. Edit status`} className="-my-2.5 inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                        <DeliverableChip d={dv} />
+                      </button>
+                    </DeliverablePopover>
+                  </div>
+                ) : (
+                  <div className="mt-1 text-[11px] text-fg-subtle">Not part of this task</div>
+                )}
               </div>
               <div className="flex items-center gap-1">
                 <Button size="icon" variant="outline" className="h-11 w-11" aria-label={`Fewer ${DOC_LABELS[k]}`} disabled={!editable || task.docs[k] === 0} onClick={() => set(k, task.docs[k] - 1)}>
@@ -199,6 +220,8 @@ function ActivityTab({ task }: { task: Task }) {
             <span className="font-medium">{fieldLabel(h.field)}</span>
             {h.field === 'created' ? null : h.field === 'thread' ? (
               <span className="text-fg-muted"> — {fmtValue(h.to)}</span>
+            ) : h.field.startsWith('dl.') ? (
+              <span className="text-fg-muted">: {describeDeliverableChange(h.from, h.to)}</span>
             ) : (
               <>
                 : <span className="text-fg-muted line-through decoration-fg-subtle/60">{fmtValue(h.from)}</span> → <span className="font-medium">{fmtValue(h.to)}</span>
@@ -232,6 +255,7 @@ export function ProductPage({ appId, onClose, variant }: { appId: string; onClos
     );
   }
   const d = map.get(appId)!;
+  const dlp = deliverableProgress(task);
   const editable = canEditTask(user, task) && !presentation;
   const sup = isSupervisor(user) && !presentation;
   const reason = viewOnlyReason(user, task);
@@ -279,6 +303,7 @@ export function ProductPage({ appId, onClose, variant }: { appId: string; onClos
           )}
         </div>
         <h2 className="text-xl font-semibold leading-tight tracking-tight text-fg sm:text-[22px]">{task.productName}</h2>
+        <DeliverableChips task={task} className="mt-2" />
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <CountryChips countries={task.countries} max={6} />
           <span className="text-xs text-fg-muted">· {task.submissionType || '—'}</span>
@@ -287,6 +312,12 @@ export function ProductPage({ appId, onClose, variant }: { appId: string; onClos
           <StagePill stage={d.stage} />
           {d.overdue && <Pill tone="danger">Overdue {d.daysLeft != null && `· ${-d.daysLeft}d`}</Pill>}
           {d.dueSoon && <Pill tone="orange">Due soon</Pill>}
+          {d.planned && (
+            <Pill tone="slate" title="Not active work until CMC is received: excluded from workload, labeling SLA and performance.">
+              <PackageOpen className="h-3 w-3" /> Planned · awaiting CMC
+            </Pill>
+          )}
+          {d.planningRisk && <Pill tone="orange">{d.planningRisk === 'deadline-passed' ? 'Planning risk · deadline passed' : 'Planning risk · deadline near'}</Pill>}
           {task.braille === 'Yes' && (
             <Pill tone="neutral">
               <Accessibility className="h-3 w-3" /> Braille
@@ -305,6 +336,14 @@ export function ProductPage({ appId, onClose, variant }: { appId: string; onClos
           {task.priority && <Pill tone="coral">Priority {task.priority}</Pill>}
           {d.pendingWith && !d.finished && <span className="text-xs text-fg-muted">Pending with <strong className="font-semibold text-fg">{d.pendingWith}</strong></span>}
         </div>
+        {d.cmcFlag && (
+          <div role="note" className="mt-3 flex items-start gap-2 rounded-xl bg-st-orange-bg px-3 py-2 text-xs font-medium text-st-orange-fg ring-1 ring-inset ring-st-orange/30">
+            <TriangleAlert className="mt-px h-4 w-4 shrink-0" aria-hidden />
+            <span>
+              <strong className="font-semibold">CMC needs supervisor check.</strong> {CMC_AMBIGUITY_MESSAGE[d.cmcFlag]}
+            </span>
+          </div>
+        )}
         {reason && (
           <div className="mt-3 flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-xs font-medium text-fg-muted ring-1 ring-line">
             <Eye className="h-4 w-4" /> {reason}
@@ -399,7 +438,7 @@ export function ProductPage({ appId, onClose, variant }: { appId: string; onClos
               <ul className="mt-1 space-y-0.5">
                 {rawFields.map(([k, v]) => (
                   <li key={k}>
-                    {k.startsWith('col:') ? k.slice(4) : columnLabel(k)}: “{String(v)}”
+                    {k.startsWith('col:') ? k.slice(4) : k.startsWith('fill.') ? `${columnLabel(k.slice(5))} cell colour` : columnLabel(k)}: “{k.startsWith('fill.') ? `#${String(v)}` : String(v)}”
                   </li>
                 ))}
               </ul>
@@ -411,7 +450,7 @@ export function ProductPage({ appId, onClose, variant }: { appId: string; onClos
           <Tabs.List className="scrollbar-none sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-line bg-surface/95 px-4 backdrop-blur sm:px-5" aria-label="Product sections">
             {[
               ['workflow', 'Workflow'],
-              ['docs', `Documents · ${d.deliverables}`],
+              ['docs', `Deliverables · ${dlp.done}/${dlp.total}`],
               ['notes', `Notes${task.thread.length ? ` · ${task.thread.length}` : ''}`],
               ['activity', 'Activity'],
             ].map(([v, label]) => (

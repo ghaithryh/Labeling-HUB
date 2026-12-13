@@ -37,7 +37,7 @@ export default function WeeklyReport() {
         const pending: Record<string, number> = { Design: 0, SR: 0, PV: 0, Labeling: 0, RA: 0 };
         for (const t of mine) {
           const d = map.get(t.appId)!;
-          if (!d.active || !d.pendingWith) continue;
+          if (d.finished || !d.pendingWith) continue;
           if (d.pendingWith === 'SR & PV') {
             pending.SR++;
             pending.PV++;

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ChevronsLeft, ChevronsRight, HelpCircle, Moon, Presentation, Search, Sun, Monitor, Plus, LogOut, Check } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, HelpCircle, Moon, Presentation, Search, Sun, Plus, LogOut, Check } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useApp, usePrefs, reportOpenCount } from '@/store';
 import { useUI } from '@/store/ui';
@@ -8,6 +8,7 @@ import { MOD } from '@/components/Shortcuts';
 import { bottomItems, sidebarItems, VIEW_TITLES } from './nav';
 import { Avatar, shortName } from '@/components/Avatar';
 import { Wordmark } from '@/components/task-bits';
+import { useThemeToggle } from './theme';
 import { Button, Kbd } from '@/components/ui/primitives';
 import { DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, Tooltip } from '@/components/ui/overlays';
 import { MEMBERS, SUPERVISOR, type User } from '@/domain/types';
@@ -17,8 +18,6 @@ import { toast } from '@/components/ui/toast';
 export function UserMenu({ compact }: { compact?: boolean }) {
   const user = useApp((s) => s.user);
   const setUser = useApp((s) => s.setUser);
-  const theme = useApp((s) => s.settings.theme);
-  const setSettings = useApp((s) => s.setSettings);
   const switchTo = (u: User) => {
     setUser(u);
     toast.info(`Switched to ${shortName(u)}`, { body: 'Identity is for convenience, not security.' });
@@ -45,26 +44,6 @@ export function UserMenu({ compact }: { compact?: boolean }) {
           </DropdownItem>
         ))}
         <p className="px-2.5 py-1.5 text-[11px] leading-snug text-fg-subtle">Picking a name is for convenience, not security — there's no login in Phase 1.</p>
-        <DropdownSeparator />
-        <DropdownLabel>Theme</DropdownLabel>
-        <div className="flex gap-1 px-1.5 pb-1">
-          {(
-            [
-              ['light', Sun, 'Light'],
-              ['dark', Moon, 'Dark'],
-              ['system', Monitor, 'System'],
-            ] as const
-          ).map(([v, Icon, label]) => (
-            <button
-              key={v}
-              onClick={() => setSettings({ theme: v })}
-              className={cn('flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs font-medium', theme === v ? 'bg-brand-500/10 text-brand-700 dark:text-brand-300' : 'text-fg-muted hover:bg-surface-2')}
-              aria-pressed={theme === v}
-            >
-              <Icon className="h-3.5 w-3.5" /> {label}
-            </button>
-          ))}
-        </div>
         <DropdownSeparator />
         <DropdownItem onSelect={() => setUser(undefined)}>
           <LogOut className="h-4 w-4" /> Back to “Who are you?”
@@ -147,6 +126,19 @@ function Sidebar({ view }: { view: View }) {
   );
 }
 
+/** The one theme control: sun/moon. Follows the OS until clicked; "Follow system" lives in Settings. */
+export function ThemeToggle({ className }: { className?: string }) {
+  const { dark, following, toggle } = useThemeToggle();
+  const label = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  return (
+    <Tooltip content={`${label}${following ? ' (now following your device)' : ''}`}>
+      <Button variant="ghost" size="icon" className={className} aria-label={label} data-testid="theme-toggle" data-theme={dark ? 'dark' : 'light'} onClick={toggle}>
+        {dark ? <Sun className="h-5 w-5" aria-hidden /> : <Moon className="h-5 w-5" aria-hidden />}
+      </Button>
+    </Tooltip>
+  );
+}
+
 function TopBar({ view }: { view: View }) {
   const user = useApp((s) => s.user);
   const presentation = useApp((s) => s.presentation);
@@ -195,6 +187,7 @@ function TopBar({ view }: { view: View }) {
           </Button>
         </Tooltip>
       )}
+      <ThemeToggle />
       <Tooltip content="Keyboard shortcuts (?)">
         <Button variant="ghost" size="icon" className="hidden lg:inline-flex" aria-label="Keyboard shortcuts" onClick={() => ui.set({ shortcutsOpen: true })}>
           <HelpCircle className="h-5 w-5" />

@@ -25,7 +25,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Confidential-material check
+        run: node scripts/check-confidential.mjs
       - run: npm test
+      - name: Backend scaffold type-check (not deployed)
+        working-directory: backend
+        run: npm ci && npm run typecheck
       # Project pages are served from https://<owner>.github.io/<repo>/, so assets need that base path.
       - name: Build
         run: npm run build

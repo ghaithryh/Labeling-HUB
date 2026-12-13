@@ -8,6 +8,8 @@ import type { Derived } from '@/store/derived';
 import { useApp } from '@/store';
 import { canEditTask } from '@/domain/permissions';
 import { Avatar } from '@/components/Avatar';
+import { DeliverableChips } from '@/components/deliverables';
+import { deliverableProgress } from '@/domain/deliverables';
 import { CountryChips, DeadlineChip, StagePill } from '@/components/task-bits';
 import { Checkbox } from '@/components/ui/primitives';
 import { formatDate } from '@/domain/dates';
@@ -84,9 +86,12 @@ export const COLUMN_DEFS: Record<ColumnId, ColumnDef> = {
     min: 180,
     sortable: true,
     render: (t, d) => (
-      <ProductPreview t={t} d={d}>
-        <span className="block truncate font-medium text-fg">{t.productName}</span>
-      </ProductPreview>
+      <div className="min-w-0">
+        <ProductPreview t={t} d={d}>
+          <span className="block truncate font-medium leading-tight text-fg">{t.productName}</span>
+        </ProductPreview>
+        <DeliverableChips task={t} size="xs" nowrap className="mt-0.5" />
+      </div>
     ),
   },
   countries: { id: 'countries', label: 'Country', width: 170, min: 100, sortable: true, render: (t) => <CountryChips countries={t.countries} max={2} className="flex-nowrap" /> },
@@ -154,7 +159,14 @@ export const COLUMN_DEFS: Record<ColumnId, ColumnDef> = {
         <span className="text-xs text-fg-subtle">—</span>
       ),
   },
-  docs: { id: 'docs', label: 'Docs', width: 80, min: 60, sortable: true, className: 'text-right', render: (_t, d) => <span className="tnum font-semibold">{d.deliverables}</span> },
+  docs: { id: 'docs', label: 'Docs', width: 80, min: 60, sortable: true, className: 'text-right', render: (t, d) => {
+      const p = deliverableProgress(t);
+      return (
+        <span className="tnum font-semibold" title={p.total ? `${p.done} of ${p.total} deliverables completed · ${d.deliverables} documents` : `${d.deliverables} documents`}>
+          {d.deliverables}
+        </span>
+      );
+    } },
   month: { id: 'month', label: 'Month', width: 110, min: 80, sortable: true, render: (t) => <span className="text-fg-muted">{t.month ? MONTH_NAMES[t.month - 1].slice(0, 3) : '—'}</span> },
   division: { id: 'division', label: 'RA division', width: 170, min: 100, sortable: true, render: (t) => <span className="block truncate text-fg-muted">{t.raDivision ?? '—'}</span> },
   raPerson: { id: 'raPerson', label: 'RA person', width: 150, min: 100, sortable: true, render: (t) => <span className="block truncate text-fg-muted">{t.raPerson ?? '—'}</span> },
@@ -258,7 +270,7 @@ export function TaskTable({
     }
   };
 
-  const rowH = density === 'compact' ? 'h-10' : 'h-[52px]';
+  const rowH = density === 'compact' ? 'h-12' : 'h-[58px]';
   const totalWidth = (selectable ? 44 : 0) + cols.reduce((s, c) => s + (widths[c.id] ?? c.width), 0);
   let index = -1;
 

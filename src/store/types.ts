@@ -21,7 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   confetti: true,
 };
 
-export type SavedView = 'active' | 'overdue' | 'month' | 'completed' | 'cycle' | 'all';
+export type SavedView = 'open' | 'active' | 'planned' | 'overdue' | 'month' | 'completed' | 'cycle' | 'all';
 
 export interface TaskFilters {
   search: string;
@@ -34,6 +34,10 @@ export interface TaskFilters {
   raPerson: string[];
   assignee: string[];
   flags: string[];
+  /** Deliverable type (DocKey) — task matches if it has that deliverable (and status, if set). */
+  dlType?: string[];
+  /** Deliverable status — matches when any (selected-type) deliverable has it. */
+  dlStatus?: string[];
 }
 
 export const EMPTY_FILTERS: TaskFilters = {
@@ -47,6 +51,8 @@ export const EMPTY_FILTERS: TaskFilters = {
   raPerson: [],
   assignee: [],
   flags: [],
+  dlType: [],
+  dlStatus: [],
 };
 
 export type GroupBy = 'none' | 'assignee' | 'month' | 'country' | 'division' | 'stage';

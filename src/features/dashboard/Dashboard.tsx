@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from 'recharts';
-import { AlarmClock, CheckCircle2, Clock4, FileStack, Gauge, Layers, ListTodo, Plus, Printer, Scale, Table2, Timer, TrendingUp, X } from 'lucide-react';
+import { DeliverableSummary } from './DeliverableSummary';
+import { AlarmClock, CheckCircle2, Clock4, FileStack, Gauge, Layers, ListTodo, PackageOpen, Plus, Printer, Scale, Table2, Timer, TrendingUp, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useApp } from '@/store';
 import { useDerivedMap, useTaskList } from '@/store/derived';
@@ -39,17 +40,23 @@ export default function Dashboard() {
       completed = 0,
       overdue = 0,
       docs = 0,
+      planned = 0,
+      atRisk = 0,
       finishedOther = 0;
     for (const t of tasks) {
       const d = map.get(t.appId)!;
-      docs += d.deliverables;
       if (d.stage === 'Completed') completed++;
       else if (d.active) active++;
+      else if (d.planned) planned++;
       else finishedOther++;
+      // Deliverable workload counts only active tasks (awaiting CMC isn't workload yet).
+      if (d.active) docs += d.deliverables;
       if (d.overdue) overdue++;
+      if (d.planningRisk) atRisk++;
     }
-    const denom = tasks.length - finishedOther;
-    return { total: tasks.length, active, completed, overdue, docs, rate: denom ? Math.round((completed / denom) * 100) : 0 };
+    // Performance excludes tasks still awaiting CMC and parked tasks.
+    const denom = tasks.length - finishedOther - planned;
+    return { total: tasks.length, active, completed, overdue, docs, planned, atRisk, rate: denom ? Math.round((completed / denom) * 100) : 0 };
   }, [tasks, map]);
 
   const avg = useMemo(() => avgTurnarounds(tasks, working), [tasks, working]);
@@ -74,7 +81,7 @@ export default function Dashboard() {
   const internal = bn.find((b) => b.party === 'Labeling')?.count ?? 0;
 
   // Presentation mode: enlarge and auto-cycle through sections
-  const sections = ['kpis', 'workload', 'bottlenecks', 'trends', 'throughput', 'breakdowns', 'overdue'];
+  const sections = ['kpis', 'workload', 'bottlenecks', 'trends', 'throughput', 'breakdowns', 'overdue', 'deliverables'];
   const [cycle, setCycle] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -130,13 +137,20 @@ export default function Dashboard() {
       </div>
 
       <Section id="kpis" active={sections[cycle] === 'kpis'}>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7" data-tour="kpis">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8" data-tour="kpis">
           <Stat label="Total tasks" value={kpi.total} icon={<ListTodo className="h-4 w-4" />} onClick={() => navigate('team')} />
           <Stat label="Active" value={kpi.active} icon={<Layers className="h-4 w-4" />} tone="brand" onClick={() => navigate('tasks', { query: { view: 'active' } })} />
+          <Stat
+            label="Awaiting CMC"
+            value={kpi.planned}
+            hint={kpi.atRisk ? `${kpi.atRisk} with planning risk` : 'not counted as active'}
+            icon={<PackageOpen className="h-4 w-4" />}
+            onClick={() => navigate('tasks', { query: { view: 'planned' } })}
+          />
           <Stat label="Completed" value={kpi.completed} icon={<CheckCircle2 className="h-4 w-4" />} tone="success" onClick={() => navigate('tasks', { query: { view: 'completed' } })} />
-          <Stat label="Completion rate" value={`${kpi.rate}%`} hint="excl. dropped / on hold / fulfilled" icon={<Gauge className="h-4 w-4" />} />
+          <Stat label="Completion rate" value={`${kpi.rate}%`} hint="excl. awaiting CMC, dropped, on hold, fulfilled" icon={<Gauge className="h-4 w-4" />} />
           <Stat label="Overdue" value={kpi.overdue} icon={<AlarmClock className="h-4 w-4" />} tone="danger" onClick={() => navigate('tasks', { query: { view: 'overdue' } })} />
-          <Stat label="Total deliverables" value={kpi.docs} icon={<FileStack className="h-4 w-4" />} />
+          <Stat label="Active deliverables" value={kpi.docs} hint="quantities on active tasks" icon={<FileStack className="h-4 w-4" />} />
           <Stat label="Avg total turnaround" value={avg.total == null ? '—' : `${avg.total}${unit}`} hint="CMC → uploaded" icon={<Timer className="h-4 w-4" />} />
         </div>
       </Section>
@@ -174,7 +188,7 @@ export default function Dashboard() {
 
         <Section id="bottlenecks" active={sections[cycle] === 'bottlenecks'} className="xl:col-span-5">
           <Card className="h-full">
-            <CardHeader title="Where work is waiting" subtitle="Active tasks by who they're pending with" icon={<Clock4 className="h-4 w-4 text-st-pink" />} />
+            <CardHeader title="Where work is waiting" subtitle="Open tasks by who they're pending with · RA = awaiting CMC (planned, not labeling overdue)" icon={<Clock4 className="h-4 w-4 text-st-pink" />} />
             <div className="space-y-2.5 px-4 pb-4 pt-3 sm:px-5">
               {bn.map((b) => (
                 <div key={b.party}>
@@ -405,6 +419,10 @@ export default function Dashboard() {
               })()}
             </div>
           </Card>
+        </Section>
+
+        <Section id="deliverables" active={sections[cycle] === 'deliverables'} className="xl:col-span-12">
+          <DeliverableSummary tasks={tasks} />
         </Section>
       </div>
     </div>

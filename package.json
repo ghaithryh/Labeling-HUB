@@ -15,7 +15,8 @@
     "sample": "tsx scripts/make-sample-plan.ts",
     "icons": "node scripts/make-icons.mjs",
     "screenshots": "node scripts/screenshots.mjs",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "check:confidential": "node scripts/check-confidential.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

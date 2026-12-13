@@ -4,17 +4,22 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { applyChanges, type FieldChange } from '@/domain/changes';
 import { todayISO } from '@/domain/dates';
-import { canEditField, canManageTasks } from '@/domain/permissions';
+import { canEditField, canManageTasks, isSupervisor } from '@/domain/permissions';
 import { deriveStage, stepDone } from '@/domain/stage';
+import { stripEffective } from '@/domain/deliverables';
 import {
   emptyDocs,
   isMember,
+  DOC_LABELS,
+  type Deliverable,
+  type DocKey,
   type ISODate,
   type MilestoneKey,
   type Status,
   type Step,
   type Task,
   type User,
+  SUPERVISOR,
 } from '@/domain/types';
 import { makeAppId, randomId } from '@/data/appId';
 import type { ImportReport, ImportResult, ReviewItem } from '@/data/import/types';
@@ -37,6 +42,8 @@ interface Actions {
   updateMany: (appIds: string[], changes: FieldChange[], label?: string) => Result;
   setSteps: (appId: string, steps: MilestoneKey[], value: Step | undefined, label?: string) => Result;
   setStatus: (appId: string, status: Status) => Result;
+  /** Write one deliverable record (dl.<key>); undefined stops tracking it. Never touches other deliverables. */
+  setDeliverable: (appId: string, key: DocKey, next: Deliverable | undefined, label?: string) => Result;
   addNote: (appId: string, text: string) => Result;
   deleteNote: (appId: string, noteId: string) => Result;
   addReviewRound: (appId: string) => Result;
@@ -105,7 +112,7 @@ export const useApp = create<AppState>()(
         if (!task) return { ok: false, reason: 'Task not found' };
         for (const c of changes) {
           const field = c.field.startsWith('thread') ? 'thread' : c.field.split('.')[0] === 'raw' ? 'raw' : c.field;
-          if (!canEditField(by, task, field)) {
+          if (!canEditField(by, task, field, c.value)) {
             return { ok: false, reason: task.assignee ? `View only — assigned to ${task.assignee}` : 'Only the supervisor can change this' };
           }
         }
@@ -188,6 +195,13 @@ export const useApp = create<AppState>()(
           const task = get().tasks[appId];
           if (!user || !task) return { ok: false, reason: 'Not available' };
           return commit(appId, stepChanges(task, steps, value, todayISO()), user, label ?? 'Milestone');
+        },
+
+        setDeliverable: (appId, key, next, label) => {
+          const user = requireUser();
+          if (!user) return { ok: false, reason: 'Pick your name first' };
+          const value = next ? stripEffective({ ...next, updatedAt: now(), updatedBy: user }) : undefined;
+          return commit(appId, [{ field: `dl.${key}`, value }], user, label ?? `${DOC_LABELS[key]} updated`);
         },
 
         setStatus: (appId, status) => {
@@ -278,6 +292,8 @@ export const useApp = create<AppState>()(
           const report = s.report;
           const item = report?.review.find((r) => r.id === id);
           if (!user || !report || !item) return { ok: false, reason: 'Review item not found' };
+          // Ambiguous CMC records are a supervisor decision (no receipt date is ever inferred).
+          if (item.kind === 'cmc' && !isSupervisor(user)) return { ok: false, reason: `Only ${SUPERVISOR} can confirm CMC records` };
           const task = s.tasks[item.appId];
           let result: Result = { ok: true, changed: 0 };
           if (task && action !== 'keep') {

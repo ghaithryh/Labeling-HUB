@@ -7,7 +7,8 @@
  *
  * Deterministic: the same seed always produces the same file.
  */
-import * as XLSX from 'xlsx';
+// xlsx-js-style (same API as SheetJS) so deliverable cells can carry fill colours.
+import XLSX from 'xlsx-js-style';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -512,6 +513,40 @@ all.forEach((r, ri) => {
     if (cell) ws[XLSX.utils.encode_cell({ r: ri + 1, c: ci })] = cell;
   });
 });
+// Deliverable cell colours (columns N–T), as the team marks them in the workbook:
+// purple = in process, yellow = mock-up cycle, pink = with SR/PV, green = completed.
+// Deterministic (row index based) so the random data above is unchanged. One unrecognised colour
+// (dark red) and one close shade (light purple) exercise the import report.
+const DOC_COL0 = COLUMNS.findIndex((c) => c.field === 'docs.spc');
+const FILL = { purple: '7030A0', yellow: 'FFFF00', pink: 'FA43CF', green: '92D050' };
+let unknownPlaced = false;
+let approxPlaced = false;
+all.forEach((r, ri) => {
+  if (!r.product) return;
+  const active = isActive(r);
+  const done = r.status === 'Completed';
+  if (!active && !(done && ri % 2 === 0)) return;
+  r.docs.forEach((v, k) => {
+    if (typeof v !== 'number' || v <= 0) return;
+    let rgb: string | undefined;
+    if (done) rgb = FILL.green;
+    else if (r.m.srSent || r.m.pvSent) rgb = (ri + k) % 3 === 0 ? FILL.green : FILL.pink;
+    else if (r.m.mockup || r.m.design) rgb = (ri + k) % 2 === 0 ? FILL.yellow : FILL.purple;
+    else if (r.m.cmc) rgb = (ri + k) % 3 === 0 ? undefined : FILL.purple;
+    if (!rgb) return;
+    if (!unknownPlaced && r.m.cmc && k === 0) {
+      rgb = 'C00000';
+      unknownPlaced = true;
+    } else if (!approxPlaced && rgb === FILL.purple && k === 1) {
+      rgb = 'B4A7D6';
+      approxPlaced = true;
+    }
+    const addr = XLSX.utils.encode_cell({ r: ri + 1, c: DOC_COL0 + k });
+    const cell = ws[addr] as XLSX.CellObject & { s?: unknown };
+    if (cell) cell.s = { fill: { patternType: 'solid', fgColor: { rgb } } };
+  });
+});
+
 ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: all.length, c: COLUMNS.length - 1 } });
 ws['!cols'] = COLUMNS.map((c) => ({ wch: Math.min(Math.max(c.header.length, 10), 28) }));
 

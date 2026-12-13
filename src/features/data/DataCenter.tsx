@@ -23,9 +23,10 @@ import { Sheet } from '@/components/ui/overlays';
 import { toast } from '@/components/ui/toast';
 import { openTask } from '@/app/router';
 import { isSupervisor } from '@/domain/permissions';
-import { MEMBERS, RA_DIVISIONS, STATUSES, type Task } from '@/domain/types';
+import { DELIVERABLE_STATUSES, MEMBERS, RA_DIVISIONS, STATUSES, type Task } from '@/domain/types';
+import { deliverableReportCSV } from '@/data/import/deliverableReport';
 import { storageEstimate } from '@/store/idbStorage';
-import { pickFiles } from '@/lib/share';
+import { pickFiles, saveFile } from '@/lib/share';
 import { fmtValue, formatBytes, formatDateTime } from '@/lib/format';
 import { fieldLabel } from '@/domain/changes';
 import type { ReviewItem } from '@/data/import/types';
@@ -250,6 +251,8 @@ function ImportReportCard() {
           </div>
         )}
 
+        {report.deliverables && <DeliverableColours r={report.deliverables} fileName={report.fileName} />}
+
         <button onClick={() => setShowFixes(!showFixes)} className="tap flex w-full items-center justify-between rounded-xl border border-line px-3 py-2.5 text-left text-sm font-semibold hover:bg-surface-2" aria-expanded={showFixes}>
           <span className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-brand-600" /> Fixed automatically ({fixTotal})
@@ -310,6 +313,54 @@ function ImportReportCard() {
   );
 }
 
+function DeliverableColours({ r, fileName }: { r: NonNullable<import('@/data/import/types').ImportReport['deliverables']>; fileName?: string }) {
+  const statuses = Object.entries(r.byStatus);
+  const needsLook = r.unknown.length + r.approximate.length + r.statusColumnProblems.length;
+  return (
+    <div className="rounded-xl border border-line p-3 text-xs text-fg-muted" data-testid="deliverable-colour-report">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="mr-auto text-sm font-semibold text-fg">Deliverable cells</h4>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={async () => {
+            await saveFile(new Blob(['\ufeff' + deliverableReportCSV(r, fileName)], { type: 'text/csv' }), 'deliverable-colour-report.csv');
+            toast.success('Colour report saved', { body: 'Open it in Excel. It stays on this device.' });
+          }}
+        >
+          <Download className="h-4 w-4" /> Colour report (.csv)
+        </Button>
+      </div>
+      <p className="mt-1">
+        {r.cellsRead} cells read · {r.explicit} from the status column ·{' '}
+        {statuses.length ? statuses.map(([s, n]) => `${n} ${s}`).join(' · ') : 'no colours recognised'}
+      </p>
+      <ul className="mt-2 space-y-1">
+        <li>
+          <strong className="text-fg">{r.unknown.length}</strong> unknown colour{r.unknown.length === 1 ? '' : 's'} (status left empty, colour kept — see the review list)
+        </li>
+        <li>
+          <strong className="text-fg">{r.approximate.length}</strong> close shade{r.approximate.length === 1 ? '' : 's'} mapped by colour family — please confirm
+        </li>
+        <li>
+          <strong className="text-fg">{r.uncoloredCount}</strong> cell{r.uncoloredCount === 1 ? '' : 's'} with a quantity but no colour (status implied from the task)
+        </li>
+        {r.statusColumnProblems.length > 0 && (
+          <li>
+            <strong className="text-fg">{r.statusColumnProblems.length}</strong> unreadable part{r.statusColumnProblems.length === 1 ? '' : 's'} in the status column
+          </li>
+        )}
+        {r.conditionalFormatting.length > 0 && (
+          <li>
+            <strong className="text-fg">Conditional formatting</strong> on {r.conditionalFormatting.join(', ')} — colours produced by rules are not read; use fills or the status column.
+          </li>
+        )}
+      </ul>
+      {needsLook > 0 && <p className="mt-2 text-[11px]">Colour legend used: purple = In process, yellow = Mock-up cycle, pink = In review (SR/PV), green = Completed, orange = On hold/Dropped, blue = Already fulfilled.</p>}
+    </div>
+  );
+}
+
 function Mini({ label, value, tone }: { label: string; value: number; tone?: 'brand' }) {
   return (
     <div className={cn('rounded-xl border border-line p-3', tone === 'brand' && 'border-brand-300 bg-brand-500/5')}>
@@ -327,6 +378,8 @@ const KIND_LABEL: Record<ReviewItem['kind'], string> = {
   'missing-deadline': 'Missing deadline',
   unparsed: "Couldn't read",
   status: 'Status',
+  cmc: 'CMC · supervisor check',
+  deliverable: 'Deliverable cell',
 };
 
 function ReviewRow({ item }: { item: ReviewItem }) {
@@ -346,6 +399,8 @@ function ReviewRow({ item }: { item: ReviewItem }) {
       case 'month':
       case 'number':
         return Number(val);
+      case 'deliverableStatus':
+        return { status: val };
       default:
         return val;
     }
@@ -355,7 +410,7 @@ function ReviewRow({ item }: { item: ReviewItem }) {
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Pill tone={item.kind === 'swap' || item.kind === 'invalid-date' ? 'orange' : 'slate'}>{KIND_LABEL[item.kind]}</Pill>
+            <Pill tone={item.kind === 'swap' || item.kind === 'invalid-date' || item.kind === 'cmc' ? 'orange' : 'slate'}>{KIND_LABEL[item.kind]}</Pill>
             <button className="truncate text-left text-sm font-semibold hover:underline" onClick={() => openTask(item.appId)}>
               {item.productName}
             </button>
@@ -430,6 +485,8 @@ function ReviewInput({ item, value, onChange }: { item: ReviewItem; value: strin
       return opts(STATUSES);
     case 'yesNoNA':
       return opts(['Yes', 'No', 'NA']);
+    case 'deliverableStatus':
+      return opts(DELIVERABLE_STATUSES);
     case 'month':
       return opts(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']);
     case 'number':

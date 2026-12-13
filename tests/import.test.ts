@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importFixture } from './helpers';
+import { deriveRaAliases } from '@/data/import/aliases';
 import { parseDateText } from '@/data/import/dates';
 import {
   cleanLine,
@@ -46,14 +47,22 @@ describe('cleaning helpers', () => {
     expect(normalizeDivision('Branded')).toBeUndefined();
     expect(normalizeStatus('In process')).toBe('In-Process');
     expect(normalizeStatus('Completed - Dropped')).toBe('Completed - Dropped');
-    expect(normalizeRaPerson('Bayan hanini')).toBe('Bayan Hanini');
-    expect(normalizeRaPerson('Yahya')).toBe('Yahya Abuhameda');
-    expect(normalizeRaPerson('Yahya A.Abuhameda')).toBe('Yahya Abuhameda');
-    expect(normalizeRaPerson('Hussam')).toBe('Husam Barqawi');
-    expect(normalizeRaPerson('Omar-Abuasba')).toBe('Omar Abuasba');
-    expect(normalizeRaPerson('Shatha R.')).toBe('Shatha');
-    expect(normalizeRaPerson('Lana AlAttari')).toBe('Lana Al-Attari');
-    expect(normalizeRaPerson('Lana AlAttari / Abdullah alnusairat')).toBe('Lana AlAttari / Abdullah alnusairat');
+    // Fictional names only — real names never go in the repository.
+    expect(normalizeRaPerson('Tareq Mansour')).toBe('Tariq Mansour');
+    expect(normalizeRaPerson('Faris-Odeh')).toBe('Faris Odeh');
+    expect(normalizeRaPerson('Leen Khoury / Faris Odeh')).toBe('Leen Khoury / Faris Odeh');
+  });
+
+  it('derives RA name variants from the workbook itself', () => {
+    const d = deriveRaAliases(['Nadia Farouk', 'Nadia Farouk', 'nadia farouk', 'Nadia', 'Nadia F.', 'Samer-Qasem', 'Samer Qasem', 'Samer Qasem', 'Samer K.Qasem', 'Ali', 'Ali Tamer', 'Ali Bakr', 'Hiba A / Ola B']);
+    expect(normalizeRaPerson('nadia farouk', d)).toBe('Nadia Farouk');
+    expect(normalizeRaPerson('Nadia', d)).toBe('Nadia Farouk');
+    expect(normalizeRaPerson('Nadia F.', d)).toBe('Nadia Farouk');
+    expect(normalizeRaPerson('Samer-Qasem', d)).toBe('Samer Qasem');
+    expect(normalizeRaPerson('Samer K.Qasem', d)).toBe('Samer Qasem');
+    // Ambiguous first name: left as written
+    expect(normalizeRaPerson('Ali', d)).toBe('Ali');
+    expect(normalizeRaPerson('Hiba A / Ola B', d)).toBe('Hiba A / Ola B');
   });
 
   it('parses months', () => {

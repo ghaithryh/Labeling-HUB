@@ -3,12 +3,16 @@
 // the app doesn't understand is kept in task.raw and exported unchanged.
 import { formatDate, todayISO } from '@/domain/dates';
 import { deriveStage, isFinished } from '@/domain/stage';
+import { CMC_AMBIGUITY_MESSAGE, cmcAmbiguity } from '@/domain/lifecycle';
 import {
+  DOC_KEYS,
+  DOC_LABELS,
   MEMBERS,
   MONTH_NAMES,
   RA_DIVISIONS,
   STATUSES,
   emptyDocs,
+  type Deliverable,
   type DocKey,
   type ISODate,
   type Member,
@@ -20,7 +24,9 @@ import {
   type YesNoNA,
 } from '@/domain/types';
 import { makeAppId, hashString } from '../appId';
-import { APP_ID_HEADER, COLUMNS, PLAN_YEAR, normalizeHeader, type ColumnDef } from '../columns';
+import { APP_ID_HEADER, COLUMNS, DELIVERABLE_STATUS_HEADER, PLAN_YEAR, colLetter, normalizeHeader, type ColumnDef } from '../columns';
+import { parseDeliverableStatusText } from '@/domain/deliverables';
+import { classifyFill, rangeTouchesColumn } from './colors';
 import { NOTES_MARKER, ROUNDS_MARKER, decodeCycles, decodeThread, splitBlock } from '../embedded';
 import {
   COUNTRY_ALIASES,
@@ -30,10 +36,11 @@ import {
   RA_PERSON_ALIASES,
   SUBMISSION_TYPE_ALIASES,
   aliasKey,
+  deriveRaAliases,
 } from './aliases';
 import { detectDateSwaps, type DateFieldKey, type DateFields } from './dateSwap';
 import { parseDateCell, parseTag } from './dates';
-import type { AutoFix, Grid, ImportResult, ReviewItem, ReviewValueKind } from './types';
+import type { AutoFix, DeliverableCellFinding, DeliverableImportReport, Grid, ImportResult, ReviewItem, ReviewValueKind } from './types';
 
 export interface CleanOptions {
   today?: ISODate;
@@ -88,8 +95,9 @@ export function normalizeSubmissionType(s: string): string {
   return SUBMISSION_TYPE_ALIASES[aliasKey(s)] ?? s;
 }
 
-export function normalizeRaPerson(s: string): string {
-  return RA_PERSON_ALIASES[aliasKey(s)] ?? s;
+export function normalizeRaPerson(s: string, derived: Record<string, string> = {}): string {
+  const k = aliasKey(s);
+  return RA_PERSON_ALIASES[k] ?? derived[k] ?? s;
 }
 
 export function parseMonth(v: unknown): number | undefined {
@@ -160,6 +168,7 @@ const STEP_KEYS: Record<string, MilestoneKey> = {
 export function mapColumns(headers: unknown[]): {
   index: Map<string, number>;
   appIdIndex: number;
+  dlStatusIndex: number;
   unknown: { index: number; header: string }[];
   missing: string[];
 } {
@@ -185,11 +194,13 @@ export function mapColumns(headers: unknown[]): {
   });
   const appIdIndex = norm.indexOf(normalizeHeader(APP_ID_HEADER));
   if (appIdIndex >= 0) used.add(appIdIndex);
+  const dlStatusIndex = norm.indexOf(normalizeHeader(DELIVERABLE_STATUS_HEADER));
+  if (dlStatusIndex >= 0) used.add(dlStatusIndex);
   const unknown: { index: number; header: string }[] = [];
   headers.forEach((h, i) => {
     if (!used.has(i) && normalizeHeader(h)) unknown.push({ index: i, header: String(h).trim() });
   });
-  return { index, appIdIndex, unknown, missing };
+  return { index, appIdIndex, dlStatusIndex, unknown, missing };
 }
 
 export function cleanGrid(grid: Grid, opts: CleanOptions = {}): ImportResult {
@@ -200,10 +211,27 @@ export function cleanGrid(grid: Grid, opts: CleanOptions = {}): ImportResult {
   const review: ReviewItem[] = [];
   const tasks: Task[] = [];
   const skippedRows: { row: number; reason: string }[] = [];
-  const { index, appIdIndex, unknown, missing } = mapColumns(grid.headers);
+  const { index, appIdIndex, dlStatusIndex, unknown, missing } = mapColumns(grid.headers);
+  const offset = grid.colOffset ?? 0;
+  const dlReport: DeliverableImportReport = {
+    cellsRead: 0,
+    byStatus: {},
+    explicit: 0,
+    approximate: [],
+    unknown: [],
+    uncoloredCount: 0,
+    uncolored: [],
+    conditionalFormatting: (grid.conditionalFormatting ?? []).filter((r) =>
+      DOC_KEYS.some((k) => index.has(`docs.${k}`) && rangeTouchesColumn(r, colLetter(index.get(`docs.${k}`)! + offset))),
+    ),
+    statusColumnProblems: [],
+  };
+  const dlFindings: { finding: DeliverableCellFinding; bucket: 'approximate' | 'unknown' | 'statusColumnProblems' }[] = [];
   const seenIds = new Set<string>();
+  const raIndex = index.get('raPerson');
+  const derivedRa = deriveRaAliases(raIndex == null ? [] : grid.rows.map((r) => String(r.cells[raIndex] ?? '')));
 
-  for (const { rowNumber, cells } of grid.rows) {
+  for (const { rowNumber, cells, fills } of grid.rows) {
     const cell = (field: string): unknown => {
       const i = index.get(field);
       return i == null ? undefined : cells[i];
@@ -311,7 +339,7 @@ export function cleanGrid(grid: Grid, opts: CleanOptions = {}): ImportResult {
         case 'raPerson': {
           const t = text(c);
           if (!t) break;
-          const n = normalizeRaPerson(t);
+          const n = normalizeRaPerson(t, derivedRa);
           if (n !== t) fixes.add('RA person alias', column, t, n, rowNumber);
           task.raPerson = n;
           break;
@@ -502,6 +530,54 @@ export function cleanGrid(grid: Grid, opts: CleanOptions = {}): ImportResult {
       task.thread = decodeThread(notes.block);
     }
 
+    // Individual deliverables: explicit status column first, then the cell fill colour.
+    const rowFindings: typeof dlFindings = [];
+    {
+      const statusText = dlStatusIndex >= 0 ? cleanLine(cells[dlStatusIndex]) : undefined;
+      const explicit = statusText ? parseDeliverableStatusText(statusText, MEMBERS) : undefined;
+      for (const p of explicit?.problems ?? []) {
+        rowFindings.push({ bucket: 'statusColumnProblems', finding: { row: rowNumber, cell: `${colLetter(dlStatusIndex + offset)}${rowNumber}`, appId: '', productName, type: p } });
+      }
+      const dl: Partial<Record<DocKey, Deliverable>> = {};
+      for (const key of DOC_KEYS) {
+        const i = index.get(`docs.${key}`);
+        if (i == null) continue;
+        const ref = `${colLetter(i + offset)}${rowNumber}`;
+        const fill = fills?.[i];
+        const qty = task.docs[key];
+        const base = { row: rowNumber, cell: ref, appId: '', productName, type: DOC_LABELS[key] };
+        if (fill || qty > 0) dlReport.cellsRead++;
+        if (explicit?.dl[key]) {
+          dl[key] = { ...explicit.dl[key]!, cell: ref, ...(fill ? { colorRaw: fill } : {}) };
+          dlReport.explicit++;
+          dlReport.byStatus[dl[key]!.status] = (dlReport.byStatus[dl[key]!.status] ?? 0) + 1;
+          continue;
+        }
+        const m = classifyFill(fill);
+        if (m.status) {
+          dl[key] = { status: m.status, cell: ref, colorRaw: m.rgb };
+          dlReport.byStatus[m.status] = (dlReport.byStatus[m.status] ?? 0) + 1;
+          if (m.kind === 'approximate') rowFindings.push({ bucket: 'approximate', finding: { ...base, color: m.rgb, family: m.family, status: m.status } });
+        } else if (m.kind === 'unknown') {
+          raw[`fill.docs.${key}`] = m.rgb;
+          rowFindings.push({ bucket: 'unknown', finding: { ...base, color: m.rgb, family: m.family } });
+          pending.push({
+            row: rowNumber,
+            field: `dl.${key}`,
+            column: `${DOC_LABELS[key]} (${ref})`,
+            kind: 'deliverable',
+            valueKind: 'deliverableStatus',
+            original: `fill #${m.rgb}`,
+            message: `Fill colour #${m.rgb} (${m.family}) isn't in the workbook colour legend, so no status was set. The colour is kept and exported unchanged — choose the status it means.`,
+          });
+        } else if (qty > 0) {
+          dlReport.uncoloredCount++;
+          if (dlReport.uncolored.length < 300) dlReport.uncolored.push(ref);
+        }
+      }
+      if (Object.keys(dl).length) task.dl = dl;
+    }
+
     // Unknown extra columns are preserved verbatim.
     for (const u of unknown) {
       const v = cells[u.index];
@@ -550,7 +626,20 @@ export function cleanGrid(grid: Grid, opts: CleanOptions = {}): ImportResult {
         kind: 'missing-deadline',
         valueKind: 'date',
         original: '(empty)',
-        message: 'Active task without a deadline — it can never show as overdue.',
+        message: 'Open task without a deadline — it can never show as overdue or as a planning risk.',
+      });
+    }
+    // Ambiguous CMC state: never invent a receipt date — flag for supervisor review.
+    const cmcFlag = raw['m.cmcReceived'] === undefined ? cmcAmbiguity(task) : null;
+    if (cmcFlag) {
+      pending.push({
+        row: rowNumber,
+        field: 'm.cmcReceived',
+        column: colOf(col('m.cmcReceived')),
+        kind: 'cmc',
+        valueKind: 'step',
+        original: '(empty)',
+        message: CMC_AMBIGUITY_MESSAGE[cmcFlag],
       });
     }
     if (!task.assignee && raw.assignee === undefined) {
@@ -568,6 +657,7 @@ export function cleanGrid(grid: Grid, opts: CleanOptions = {}): ImportResult {
     for (const p of pending) {
       review.push({ ...p, id: `r_${hashString(`${appId}|${p.field}|${p.kind}`)}`, appId, productName });
     }
+    for (const f of rowFindings) dlFindings.push({ ...f, finding: { ...f.finding, appId } });
     tasks.push(task);
   }
 
@@ -595,6 +685,10 @@ export function cleanGrid(grid: Grid, opts: CleanOptions = {}): ImportResult {
       missingColumns: missing,
       byAssignee,
       byStatus,
+      deliverables: (() => {
+        for (const { finding, bucket } of dlFindings) dlReport[bucket].push(finding);
+        return dlReport;
+      })(),
     },
   };
 }

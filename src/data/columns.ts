@@ -27,6 +27,20 @@ export interface ColumnDef {
 export const PLAN_SHEET_NAME = 'Branded - Plan of 2026-H2';
 export const PLAN_YEAR = 2026;
 export const APP_ID_HEADER = 'App ID';
+/** Explicit per-deliverable status column written by the app (after App ID). Excel-sync friendly. */
+export const DELIVERABLE_STATUS_HEADER = 'Deliverable status (Labeling Hub)';
+
+/** 0-based column index → letters ("A", "N", "AM"). */
+export function colLetter(i: number): string {
+  let s = '';
+  let n = i + 1;
+  while (n > 0) {
+    const m = (n - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
 
 export const COLUMNS: ColumnDef[] = [
   { col: 'A', header: 'Product no.', field: 'productNo', kind: 'text' },

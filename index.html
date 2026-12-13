@@ -14,6 +14,8 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <title>Labeling Hub</title>
+    <!-- Theme before first paint (no flash): manual choice from localStorage, else the OS setting. -->
+    <script>(function(){try{var t=localStorage.getItem('labeling-hub-theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(d)r.classList.add('dark');r.style.colorScheme=d?'dark':'light';}catch(e){}})();</script>
   </head>
   <body>
     <div id="root"></div>

@@ -11,6 +11,8 @@ import { applyMerge, buildUpdatesFile, parseUpdatesFile, previewMerge } from '@/
 function comparable(t: Task) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { sourceRow, createdAt, updatedAt, history, updatedBy, ...rest } = t;
+  // Cell references are provenance of the file read (rows shift when stray rows are dropped).
+  if (rest.dl) rest.dl = Object.fromEntries(Object.entries(rest.dl).map(([k, d]) => [k, { ...d!, cell: undefined }]));
   return rest;
 }
 
