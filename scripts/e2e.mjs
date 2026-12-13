@@ -283,6 +283,32 @@ try {
     await c.close();
   }
 
+  // ---------- Leaving the tour's page ends the tour; task list scrolls (dark theme) ----------
+  {
+    const c = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'dark' });
+    const p = await c.newPage();
+    lastPage = p;
+    watch(p);
+    await p.goto(BASE);
+    await p.getByRole('button', { name: /Majd/ }).first().click();
+    await p.getByRole('button', { name: /Try with sample data/ }).first().click();
+    await p.getByTestId('tour-card').waitFor({ timeout: 8000 });
+    const backdropAlpha = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tour-backdrop'));
+    await p.evaluate(() => (location.hash = '#tasks'));
+    await p.waitForTimeout(500);
+    const tourGone = (await p.getByTestId('tour').count()) === 0;
+    const unlocked = await p.evaluate(() => !document.documentElement.classList.contains('tour-lock'));
+    const grid = p.getByRole('grid', { name: 'Tasks' });
+    const box = await grid.boundingBox();
+    await p.mouse.move(box.x + 200, box.y + 200);
+    await p.mouse.wheel(0, 600);
+    await p.waitForTimeout(400);
+    const scrolled = await p.evaluate(() => document.querySelector('[role=grid]').scrollTop > 100);
+    check('Navigating away during the tour ends it and the task list scrolls', tourGone && unlocked && scrolled, `tour closed ${tourGone}, unlocked ${unlocked}, scrolled ${scrolled}`);
+    check('Tour backdrop is clearly visible in the dark theme', /\/ 0?\.7\d?\)/.test(backdropAlpha), backdropAlpha.trim());
+    await c.close();
+  }
+
   // ---------- Theme toggle, no flash, Hikma red dot ----------
   {
     const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
@@ -292,7 +318,8 @@ try {
     await p.getByRole('button', { name: /Dania/ }).first().click();
     await p.getByRole('button', { name: /Try with sample data/ }).first().click();
     await p.getByRole('button', { name: 'Skip tour' }).click({ timeout: 6000 }).catch(() => {});
-    const dot = () => p.evaluate(() => getComputedStyle(document.querySelector('.hikma-dot')).color);
+    // Every wordmark (text and dot) on screen: one colour string if all are Hikma red.
+    const dot = () => p.evaluate(() => [...new Set([...document.querySelectorAll('.hikma-wordmark, .hikma-dot')].map((e) => getComputedStyle(e).color))].join(' + '));
     const lightDot = await dot();
     const isDark = () => p.evaluate(() => document.documentElement.classList.contains('dark'));
     const followsOs = !(await isDark());
@@ -303,7 +330,7 @@ try {
     const darkDot = await dot();
     const stored = await p.evaluate(() => localStorage.getItem('labeling-hub-theme'));
     check('Single sun/moon theme toggle switches and remembers the choice', followsOs && toggles === 1 && darkNow && stored === 'dark', `toggles ${toggles}, stored ${stored}`);
-    check('Hikma dot stays red in light and dark themes', lightDot === 'rgb(255, 92, 87)' && darkDot === 'rgb(255, 92, 87)', `${lightDot} / ${darkDot}`);
+    check('Hikma wordmark and dot stay red in light and dark themes', lightDot === 'rgb(255, 92, 87)' && darkDot === 'rgb(255, 92, 87)', `${lightDot} / ${darkDot}`);
     // No flash: with the app bundle blocked, the inline script alone must apply the saved theme.
     await p.route(/\/assets\/.*\.js$/, (r) => r.abort());
     await p.reload({ waitUntil: 'domcontentloaded' });
