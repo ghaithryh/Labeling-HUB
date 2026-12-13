@@ -39,7 +39,15 @@
   }
 }
 
-@layer components {
+/* Chevron for native <select> (kept out of Tailwind: the SVG URL contains spaces). */
+.select-arrow {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238090a0' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+}
+
+/* Not inside @layer: these are built from template strings, so Tailwind's purge must keep them. */
   /* Status-tinted <select> (product page) — same tones as the status pills. */
   .pill-green { @apply border-transparent bg-st-green-bg text-st-green-fg; }
   .pill-pink { @apply border-transparent bg-st-pink-bg text-st-pink-fg; }
@@ -53,8 +61,9 @@
   /* Comfortable touch targets for segmented controls on touch screens. */
   @media (pointer: coarse) {
     [role='radiogroup'] > button[role='radio'] { min-height: 2.5rem; }
+    .coarse-tap { min-height: 2.75rem; }
+    .coarse-tap-sq { min-width: 2.75rem; }
   }
-}
 
 @layer utilities {
   .tnum {

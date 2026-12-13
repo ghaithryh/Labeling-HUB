@@ -9,7 +9,7 @@ import { addDays, addMonths, formatDate, parseISO, startOfMonth, startOfWeek, we
 import { STAGE_TONE } from '@/domain/stage';
 import { isSupervisor } from '@/domain/permissions';
 import { MILESTONES, MILESTONE_SHORT, MONTH_NAMES, type Task } from '@/domain/types';
-import { Button, Segmented, toneDot, Switch } from '@/components/ui/primitives';
+import { Button, Segmented, toneDot, Switch, TONE_CLASSES } from '@/components/ui/primitives';
 import { Avatar } from '@/components/Avatar';
 import { saveFile } from '@/lib/share';
 import { toast } from '@/components/ui/toast';
@@ -34,7 +34,7 @@ function EventChip({ ev, compact }: { ev: Ev; compact?: boolean }) {
       title={`${ev.label}: ${ev.task.productName}`}
       className={cn(
         'flex w-full min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[11px] font-medium transition-colors hover:brightness-95',
-        ev.kind === 'deadline' ? `bg-st-${tone}-bg text-st-${tone}-fg` : 'bg-surface-2 text-fg-muted',
+        ev.kind === 'deadline' ? TONE_CLASSES[tone] : 'bg-surface-2 text-fg-muted',
         ev.kind === 'deadline' && ev.d.overdue && 'ring-2 ring-danger ring-inset',
       )}
     >
@@ -106,7 +106,12 @@ export function CalendarView() {
     return [...byDate.entries()].filter(([d]) => d >= from).sort(([a], [b]) => a.localeCompare(b));
   }, [byDate, today]);
   useEffect(() => {
-    if (viewMode === 'agenda') agendaRef.current?.querySelector('[data-today-anchor]')?.scrollIntoView({ block: 'start' });
+    if (viewMode === 'agenda') {
+      // Scroll only the agenda list (scrollIntoView would also move the page and hide the toolbar).
+      const c = agendaRef.current;
+      const a = c?.querySelector<HTMLElement>('[data-today-anchor]');
+      if (c && a) c.scrollTop += a.getBoundingClientRect().top - c.getBoundingClientRect().top - 12;
+    }
   }, [viewMode]);
 
   return (
@@ -150,15 +155,15 @@ export function CalendarView() {
             ]}
           />
         )}
-        <div className="flex items-center gap-3 text-xs font-medium text-fg-muted">
-          <span className="inline-flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-fg-muted" aria-label="Calendar layers">
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3">
             <Flag className="h-3.5 w-3.5" /> Deadlines
           </span>
-          <label className="inline-flex items-center gap-1.5">
-            <Switch checked={layers.milestones} onChange={(v) => setLayers({ milestones: v })} label="Show milestones" /> Milestones
+          <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-line py-1 pl-3 pr-1.5">
+            Milestones <Switch checked={layers.milestones} onChange={(v) => setLayers({ milestones: v })} label="Show milestones" />
           </label>
-          <label className="inline-flex items-center gap-1.5">
-            <Switch checked={layers.completion} onChange={(v) => setLayers({ completion: v })} label="Show completion dates" /> Completed
+          <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-line py-1 pl-3 pr-1.5">
+            Completed <Switch checked={layers.completion} onChange={(v) => setLayers({ completion: v })} label="Show completion dates" />
           </label>
         </div>
         <div className="flex-1" />

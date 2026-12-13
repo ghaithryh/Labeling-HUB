@@ -17,12 +17,12 @@ export const buttonVariants = cva(
         link: 'text-brand-700 underline-offset-4 hover:underline dark:text-brand-300 px-0',
       },
       size: {
-        xs: 'h-7 px-2 text-xs rounded-lg',
-        sm: 'h-8 px-3 text-sm',
+        xs: 'coarse-tap h-7 px-2 text-xs rounded-lg',
+        sm: 'coarse-tap h-8 px-3 text-sm',
         md: 'h-10 px-4 text-sm',
         lg: 'h-12 px-5 text-base',
         icon: 'h-10 w-10',
-        'icon-sm': 'h-8 w-8 rounded-lg',
+        'icon-sm': 'coarse-tap coarse-tap-sq h-8 w-8 rounded-lg',
       },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },
@@ -36,7 +36,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ classN
 ));
 Button.displayName = 'Button';
 
-const TONE_CLASSES: Record<Tone | 'danger' | 'neutral', string> = {
+export const TONE_CLASSES: Record<Tone | 'danger' | 'neutral', string> = {
   green: 'bg-st-green-bg text-st-green-fg',
   pink: 'bg-st-pink-bg text-st-pink-fg',
   orange: 'bg-st-orange-bg text-st-orange-fg',
@@ -130,8 +130,7 @@ export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttrib
   <select
     ref={ref}
     className={cn(
-      'h-10 w-full appearance-none rounded-xl border border-line bg-surface bg-[length:16px] bg-[right_10px_center] bg-no-repeat pl-3 pr-8 text-sm text-fg focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-muted',
-      "bg-[url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238090a0' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")]",
+      'h-10 w-full appearance-none rounded-xl border border-line select-arrow bg-surface pl-3 pr-8 text-sm text-fg focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-muted',
       className,
     )}
     {...props}
@@ -218,9 +217,11 @@ export function Switch({ checked, onChange, label, id }: { checked: boolean; onC
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      data-hit="44"
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+        // The ::after layer gives the small switch a 44 px tall touch area.
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
         checked ? 'bg-brand-600' : 'bg-line-strong',
       )}
     >

@@ -173,7 +173,7 @@ function TopBar({ view }: { view: View }) {
       <Button variant="ghost" size="icon" className="md:hidden" aria-label="Search" onClick={() => ui.set({ paletteOpen: true })}>
         <Search className="h-5 w-5" />
       </Button>
-      {sup && (
+      {sup && !presentation && (
         <Button variant="primary" size="sm" className="hidden lg:inline-flex" onClick={() => ui.set({ newTaskOpen: true, newTaskPreset: undefined })}>
           <Plus className="h-4 w-4" /> New task
         </Button>

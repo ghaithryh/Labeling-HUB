@@ -168,7 +168,7 @@ export function TasksView({ mode }: { mode: 'mine' | 'team' }) {
         {/* Toolbar */}
         <div className="shrink-0 space-y-2.5 border-b border-line bg-surface px-3 py-3 sm:px-5">
           <div className="flex items-center gap-2">
-            <div className="relative min-w-0 flex-1 lg:max-w-sm">
+            <div className="relative min-w-[9rem] flex-1 lg:max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
               <input
                 value={list.filters.search}
@@ -408,14 +408,14 @@ export function TasksView({ mode }: { mode: 'mine' | 'team' }) {
             </span>
             <span>·</span>
             <span>{sorted.reduce((s, t) => s + map.get(t.appId)!.deliverables, 0)} deliverables</span>
-            <span className="ml-auto hidden xl:inline">↑↓ move · Enter open · Esc close · Space select · right-click for actions</span>
+            <span className={cn("ml-auto hidden truncate", activeId ? "2xl:inline" : "xl:inline")}>↑↓ move · Enter open · Esc close · Space select · right-click for actions</span>
           </div>
         )}
       </div>
 
       {/* Master–detail panel (laptop/desktop) */}
       {isDesktop && activeId && (
-        <aside className="w-[min(46vw,620px)] min-w-[440px] shrink-0 border-l border-line shadow-[-8px_0_24px_-12px_rgb(var(--shadow-color)/0.12)]" aria-label="Product page">
+        <aside className="w-[min(44vw,620px)] min-w-[420px] shrink-0 border-l border-line shadow-[-8px_0_24px_-12px_rgb(var(--shadow-color)/0.12)]" aria-label="Product page">
           <ProductPage appId={activeId} onClose={closeTask} variant="docked" />
         </aside>
       )}
