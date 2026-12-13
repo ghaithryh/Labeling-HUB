@@ -9,13 +9,13 @@ const base = process.env.BASE_PATH ?? '/';
 export default defineConfig({
   base,
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  define: { __SINGLE_FILE__: 'false' },
+  define: { __SINGLE_FILE__: 'false', __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
-      includeAssets: ['favicon.svg', 'icons/*.png', 'sample-plan.xlsx'],
+      includeAssets: ['favicon.svg', 'icons/*.png'],
       manifest: {
         name: 'Labeling Hub',
         short_name: 'Labeling Hub',
@@ -43,11 +43,14 @@ export default defineConfig({
     chunkSizeWarningLimit: 1500,
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ['react', 'react-dom'],
-          charts: ['recharts'],
-          xlsx: ['xlsx'],
-          'xlsx-style': ['xlsx-js-style'],
+        // Keep the two SheetJS builds in their own lazy chunks; Rollup's CommonJS helpers go to a
+        // tiny shared chunk so the main bundle never preloads a spreadsheet library.
+        manualChunks(id) {
+          if (id.includes('commonjsHelpers') || id.startsWith('\0vite/')) return 'runtime';
+          if (id.includes('/node_modules/xlsx-js-style/')) return 'xlsx-style';
+          if (id.includes('/node_modules/xlsx/')) return 'xlsx';
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+          return undefined;
         },
       },
     },
