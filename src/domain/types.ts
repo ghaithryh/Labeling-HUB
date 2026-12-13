@@ -95,6 +95,36 @@ export const DOC_LABELS: Record<DocKey, string> = {
 };
 export type Docs = Record<DocKey, number>;
 
+/** Per-deliverable workflow status. Colours follow the team's workbook (see domain/deliverables.ts). */
+export const DELIVERABLE_STATUSES = [
+  'Not started',
+  'In process',
+  'Mock-up cycle',
+  'In review',
+  'On hold',
+  'Dropped',
+  'Completed',
+  'Already fulfilled',
+] as const;
+export type DeliverableStatus = (typeof DELIVERABLE_STATUSES)[number];
+
+export interface Deliverable {
+  status: DeliverableStatus;
+  /** Defaults to the task's labeling person. */
+  assignee?: Member;
+  startedAt?: ISODate;
+  mockupAt?: ISODate;
+  reviewSentAt?: ISODate;
+  reviewBackAt?: ISODate;
+  completedAt?: ISODate;
+  note?: string;
+  updatedAt?: ISOTime;
+  updatedBy?: User;
+  /** Import provenance: workbook cell (e.g. "N12") and its raw fill colour. */
+  cell?: string;
+  colorRaw?: string;
+}
+
 export type YesNo = 'Yes' | 'No';
 export type YesNoNA = 'Yes' | 'No' | 'NA';
 
@@ -152,6 +182,11 @@ export interface Task {
   addsOn?: string;
   thread: ThreadEntry[];
   history: HistoryEntry[];
+  /**
+   * Individually tracked deliverables (SPC, PIL, Box…), one record per type. Each is edited as a
+   * whole at path "dl.<key>", so changing one never touches another. Quantities stay in `docs`.
+   */
+  dl?: Partial<Record<DocKey, Deliverable>>;
   /** Original cell values the app did not understand, keyed by field. Exported unchanged. */
   raw?: Record<string, unknown>;
   createdAt?: ISOTime;

@@ -1,12 +1,12 @@
 // Deadline / waiting / staleness logic. `today` is always injected (local date) for testability.
 import { diffDays, diffWorkingDays, maxISO } from './dates';
+import { isLabelingDueSoon, isLabelingOverdue } from './lifecycle';
 import { deriveStage, isFinished } from './stage';
 import { DOC_KEYS, MILESTONES, type ISODate, type Task } from './types';
 
+/** Labeling overdue: active tasks only (planned "Awaiting CMC" tasks carry a planning risk instead). */
 export function isOverdue(task: Pick<Task, 'deadline' | 'status' | 'm'>, today: ISODate): boolean {
-  if (!task.deadline) return false;
-  if (isFinished(deriveStage(task).stage)) return false;
-  return today > task.deadline;
+  return isLabelingOverdue(task, today);
 }
 
 /** Negative means overdue. */
@@ -15,10 +15,7 @@ export function daysUntilDeadline(task: Pick<Task, 'deadline'>, today: ISODate):
 }
 
 export function isDueSoon(task: Pick<Task, 'deadline' | 'status' | 'm'>, today: ISODate, days = 7): boolean {
-  if (!task.deadline) return false;
-  if (isFinished(deriveStage(task).stage)) return false;
-  const n = diffDays(today, task.deadline);
-  return n >= 0 && n <= days;
+  return isLabelingDueSoon(task, today, days);
 }
 
 export function lastMilestoneDate(task: Pick<Task, 'm'>): ISODate | undefined {

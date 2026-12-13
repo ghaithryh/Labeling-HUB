@@ -3,10 +3,13 @@ import { STAGES, type Task } from '@/domain/types';
 import type { Derived } from '@/store/derived';
 import type { SavedView, TaskFilters } from '@/store/types';
 import { isSupervisor } from '@/domain/permissions';
+import { taskDeliverables } from '@/domain/deliverables';
 import type { User } from '@/domain/types';
 
 export const SAVED_VIEWS: { id: SavedView; label: string }[] = [
-  { id: 'active', label: 'All active' },
+  { id: 'open', label: 'All open' },
+  { id: 'active', label: 'Active (CMC received)' },
+  { id: 'planned', label: 'Awaiting CMC' },
   { id: 'overdue', label: 'Overdue' },
   { id: 'month', label: 'This month' },
   { id: 'completed', label: 'Completed' },
@@ -20,13 +23,19 @@ export const FLAG_FILTERS: { id: string; label: string }[] = [
   { id: 'waiting', label: 'Waiting on others' },
   { id: 'action', label: 'Needs my action' },
   { id: 'stale', label: 'Stale' },
+  { id: 'planningRisk', label: 'Planning risk (awaiting CMC)' },
+  { id: 'cmcFlag', label: 'CMC needs supervisor check' },
   { id: 'review', label: 'Has unresolved import value' },
 ];
 
 export function matchesView(view: SavedView, t: Task, d: Derived, today: string): boolean {
   switch (view) {
+    case 'open':
+      return !d.finished;
     case 'active':
       return d.active;
+    case 'planned':
+      return d.planned;
     case 'overdue':
       return d.overdue;
     case 'month': {
@@ -68,12 +77,21 @@ export function applyFilters(tasks: Task[], derived: Map<string, Derived>, f: Ta
     if (f.division.length && !f.division.includes(t.raDivision ?? '')) return false;
     if (f.raPerson.length && !f.raPerson.includes(t.raPerson ?? '')) return false;
     if (f.assignee.length && !f.assignee.includes(t.assignee ?? '')) return false;
+    const dlType = f.dlType ?? [];
+    const dlStatus = f.dlStatus ?? [];
+    if (dlType.length || dlStatus.length) {
+      const list = taskDeliverables(t).filter((x) => !dlType.length || dlType.includes(x.key));
+      if (!list.length) return false;
+      if (dlStatus.length && !list.some((x) => dlStatus.includes(x.status))) return false;
+    }
     for (const flag of f.flags) {
       if (flag === 'overdue' && !d.overdue) return false;
       if (flag === 'dueSoon' && !d.dueSoon) return false;
       if (flag === 'waiting' && !(d.pendingWith === 'Design' || d.pendingWith === 'SR' || d.pendingWith === 'PV' || d.pendingWith === 'SR & PV')) return false;
-      if (flag === 'action' && d.pendingWith !== 'Labeling') return false;
+      if (flag === 'action' && !(d.active && d.pendingWith === 'Labeling')) return false;
       if (flag === 'stale' && !d.stale) return false;
+      if (flag === 'planningRisk' && !d.planningRisk) return false;
+      if (flag === 'cmcFlag' && !d.cmcFlag) return false;
       if (flag === 'review' && !t.raw) return false;
     }
     return true;
@@ -81,7 +99,7 @@ export function applyFilters(tasks: Task[], derived: Map<string, Derived>, f: Ta
 }
 
 export function countActiveFilters(f: TaskFilters): number {
-  return f.status.length + f.stage.length + f.country.length + f.type.length + f.month.length + f.division.length + f.raPerson.length + f.assignee.length + f.flags.length;
+  return f.status.length + f.stage.length + f.country.length + f.type.length + f.month.length + f.division.length + f.raPerson.length + f.assignee.length + f.flags.length + (f.dlType?.length ?? 0) + (f.dlStatus?.length ?? 0);
 }
 
 const stageIndex = new Map(STAGES.map((s, i) => [s, i]));

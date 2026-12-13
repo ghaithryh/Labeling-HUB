@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { MONTH_NAMES, RA_DIVISIONS, STAGES, STATUSES, MEMBERS, type Task } from '@/domain/types';
+import { DELIVERABLE_STATUSES, DOC_KEYS, DOC_LABELS, MONTH_NAMES, RA_DIVISIONS, STAGES, STATUSES, MEMBERS, type DocKey, type Task } from '@/domain/types';
 import { STAGE_LABEL } from '@/domain/stage';
 import { Button } from '@/components/ui/primitives';
 import type { TaskFilters } from '@/store/types';
@@ -68,7 +68,7 @@ export function FilterPanel({ tasks, filters, onChange, showAssignee }: { tasks:
     [tasks],
   );
   const toggle = (key: Key, v: string | number) => {
-    const cur = filters[key] as (string | number)[];
+    const cur = (filters[key] ?? []) as (string | number)[];
     const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
     onChange({ ...filters, [key]: next });
   };
@@ -77,6 +77,8 @@ export function FilterPanel({ tasks, filters, onChange, showAssignee }: { tasks:
       <Group title="Quick flags" values={FLAG_FILTERS.map((f) => f.id)} labelOf={(v) => FLAG_FILTERS.find((f) => f.id === v)!.label} selected={filters.flags} onToggle={(v) => toggle('flags', v)} />
       <Group title="Stage" values={STAGES} labelOf={(v) => STAGE_LABEL[v as keyof typeof STAGE_LABEL]} selected={filters.stage} onToggle={(v) => toggle('stage', v)} />
       <Group title="Status" values={[...STATUSES]} selected={filters.status} onToggle={(v) => toggle('status', v)} />
+      <Group title="Deliverable type" values={[...DOC_KEYS]} labelOf={(v) => DOC_LABELS[v as DocKey]} selected={filters.dlType ?? []} onToggle={(v) => toggle('dlType', v)} />
+      <Group title="Deliverable status" values={[...DELIVERABLE_STATUSES]} selected={filters.dlStatus ?? []} onToggle={(v) => toggle('dlStatus', v)} />
       {showAssignee && <Group title="Labeling person" values={[...MEMBERS]} selected={filters.assignee} onToggle={(v) => toggle('assignee', v)} />}
       <Group title="Country" values={vals.country} selected={filters.country} onToggle={(v) => toggle('country', v)} searchable />
       <Group title="Type of submission" values={vals.type} selected={filters.type} onToggle={(v) => toggle('type', v)} searchable />

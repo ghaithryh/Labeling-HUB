@@ -99,7 +99,7 @@ export function TasksView({ mode }: { mode: 'mine' | 'team' }) {
     if (!v && !flag && !assignee) return;
     setList((l) => ({
       ...l,
-      view: v ?? (flag ? 'active' : l.view),
+      view: v ?? (flag ? 'open' : l.view),
       filters: { ...l.filters, flags: flag ? [flag] : [], assignee: assignee ? [assignee] : l.filters.assignee },
     }));
     navigate(route.view, { taskId: route.taskId, replace: true });

@@ -5,6 +5,7 @@ import type { Derived } from '@/store/derived';
 import { Avatar } from '@/components/Avatar';
 import { CountryChips, DeadlineChip, StagePill } from '@/components/task-bits';
 import { actions } from '../product/taskActions';
+import { DeliverableChips, ProgressText } from '@/components/deliverables';
 
 export function TaskCard({ task, d, editable, showAssignee, onOpen, active }: { task: Task; d: Derived; editable: boolean; showAssignee?: boolean; onOpen: () => void; active?: boolean }) {
   return (
@@ -27,11 +28,15 @@ export function TaskCard({ task, d, editable, showAssignee, onOpen, active }: { 
         {showAssignee && <Avatar name={task.assignee} size="sm" />}
         <ChevronRight className="mt-0.5 h-5 w-5 shrink-0 text-fg-subtle" />
       </div>
+      <DeliverableChips task={task} className="mt-2" />
       <CountryChips countries={task.countries} max={3} className="mt-2" />
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <StagePill stage={d.stage} />
         <DeadlineChip deadline={task.deadline} d={d} />
-        <span className="tnum ml-auto text-xs font-medium text-fg-muted">{d.deliverables} docs</span>
+        <span className="tnum ml-auto text-xs font-medium text-fg-muted">
+          <ProgressText task={task} className="mr-1.5" />
+          {d.deliverables} docs
+        </span>
       </div>
       {editable && d.next && (
         <button

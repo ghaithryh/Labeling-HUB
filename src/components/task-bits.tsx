@@ -1,4 +1,4 @@
-import { AlarmClock, CalendarClock, Globe2 } from 'lucide-react';
+import { AlarmClock, CalendarClock, Globe2, PackageOpen } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Pill } from './ui/primitives';
 import { STAGE_LABEL, STAGE_TONE, type Tone } from '@/domain/stage';
@@ -55,17 +55,41 @@ export function CountryChips({ countries, max = 3, className }: { countries: str
   );
 }
 
-export function DeadlineChip({ deadline, d, compact, className }: { deadline?: string; d: Pick<Derived, 'overdue' | 'dueSoon' | 'daysLeft' | 'finished'>; compact?: boolean; className?: string }) {
+export function DeadlineChip({
+  deadline,
+  d,
+  compact,
+  className,
+}: {
+  deadline?: string;
+  d: Pick<Derived, 'overdue' | 'dueSoon' | 'daysLeft' | 'finished'> & Partial<Pick<Derived, 'planned' | 'planningRisk'>>;
+  compact?: boolean;
+  className?: string;
+}) {
   if (!deadline) return <span className={cn('text-xs text-fg-subtle', className)}>No deadline</span>;
-  const tone = d.overdue ? 'text-danger-fg bg-danger-bg' : d.dueSoon ? 'text-st-orange-fg bg-st-orange-bg' : 'text-fg-muted bg-surface-2';
-  const Icon = d.overdue ? AlarmClock : CalendarClock;
+  // Planned (awaiting CMC) tasks are never "overdue" — they carry a separate planning risk.
+  const risk = d.planned ? d.planningRisk : null;
+  const tone = d.overdue
+    ? 'text-danger-fg bg-danger-bg'
+    : risk
+      ? 'text-st-orange-fg bg-st-orange-bg ring-1 ring-inset ring-st-orange/40'
+      : d.dueSoon
+        ? 'text-st-orange-fg bg-st-orange-bg'
+        : 'text-fg-muted bg-surface-2';
+  const Icon = d.overdue ? AlarmClock : risk ? PackageOpen : CalendarClock;
+  const title = d.planned
+    ? `Submission deadline · CMC not received yet${risk === 'deadline-passed' ? ' · deadline passed (planning risk)' : risk ? ' · deadline near (planning risk)' : ''}`
+    : undefined;
   return (
-    <span className={cn('tnum inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium', d.finished ? 'bg-surface-2 text-fg-subtle' : tone, className)}>
+    <span title={title} className={cn('tnum inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium', d.finished ? 'bg-surface-2 text-fg-subtle' : tone, className)}>
       <Icon className="h-3.5 w-3.5" aria-hidden />
       {formatDate(deadline, { year: false })}
       {!compact && !d.finished && d.daysLeft != null && (
-        <span className="opacity-80">· {d.overdue ? `${-d.daysLeft}d late` : relativeDays(d.daysLeft)}</span>
+        <span className="opacity-80">
+          · {d.overdue ? `${-d.daysLeft}d late` : risk ? 'CMC pending' : relativeDays(d.daysLeft)}
+        </span>
       )}
+      {compact && risk && <span className="sr-only">planning risk, CMC pending</span>}
     </span>
   );
 }
@@ -83,7 +107,10 @@ export function Wordmark({ compact, inverted, className }: { compact?: boolean; 
   return (
     <div className={cn('flex items-center gap-2.5', className)}>
       <span className={cn('text-[22px] font-bold lowercase leading-none tracking-tight', inverted ? 'text-white' : 'text-fg')}>
-        hikma<span className="text-brand-500">.</span>
+        hikma
+        <span className="hikma-dot" aria-hidden>
+          .
+        </span>
       </span>
       {!compact && (
         <>

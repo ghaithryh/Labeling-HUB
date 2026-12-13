@@ -1,6 +1,7 @@
 // Turnaround metrics and aggregate helpers for dashboards.
 import { diffDays, diffWorkingDays } from './dates';
 import { daysWaiting, isOverdue, totalDeliverables } from './overdue';
+import { lifecycleOfStage } from './lifecycle';
 import { deriveStage, isFinished } from './stage';
 import type { ISODate, Member, PendingWith, Task } from './types';
 import { MEMBERS } from './types';
@@ -59,6 +60,8 @@ export interface MemberLoad {
   active: number;
   overdue: number;
   activeDeliverables: number;
+  /** Awaiting CMC: visible, but not workload. */
+  planned: number;
   total: number;
 }
 
@@ -69,16 +72,19 @@ export function memberWorkload(tasks: Task[], today: ISODate): MemberLoad[] {
     let active = 0;
     let overdue = 0;
     let activeDeliverables = 0;
+    let planned = 0;
     for (const t of mine) {
       const { stage } = deriveStage(t);
+      const life = lifecycleOfStage(stage);
       if (stage === 'Completed') completed++;
-      else if (!isFinished(stage)) {
+      else if (life === 'planned') planned++;
+      else if (life === 'active') {
         active++;
         activeDeliverables += totalDeliverables(t);
         if (isOverdue(t, today)) overdue++;
       }
     }
-    return { member, completed, active, overdue, activeDeliverables, total: mine.length };
+    return { member, completed, active, overdue, activeDeliverables, planned, total: mine.length };
   });
 }
 
@@ -91,7 +97,10 @@ export interface Bottleneck {
   overdue: number;
 }
 
-/** Active tasks grouped by who they're pending with. "SR & PV" counts for both SR and PV. */
+/**
+ * Open tasks grouped by who they're pending with. "SR & PV" counts for both SR and PV.
+ * "RA" holds the planned (awaiting CMC) tasks; they never count as labeling overdue.
+ */
 export function bottlenecks(tasks: Task[], today: ISODate, working = false): Bottleneck[] {
   const acc = new Map<string, { count: number; days: number[]; overdue: number }>();
   for (const p of BOTTLENECK_PARTIES) acc.set(p, { count: 0, days: [], overdue: 0 });
@@ -115,7 +124,7 @@ export function bottlenecks(tasks: Task[], today: ISODate, working = false): Bot
 }
 
 export function workloadHint(loads: MemberLoad[]): string | null {
-  const withWork = loads.filter((l) => l.total > 0);
+  const withWork = loads.filter((l) => l.active + l.completed > 0);
   if (withWork.length < 2) return null;
   const avg = withWork.reduce((s, l) => s + l.activeDeliverables, 0) / withWork.length;
   if (avg <= 0) return null;

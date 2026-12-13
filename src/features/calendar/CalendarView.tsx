@@ -36,6 +36,7 @@ function EventChip({ ev, compact }: { ev: Ev; compact?: boolean }) {
         'flex w-full min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[11px] font-medium transition-colors hover:brightness-95',
         ev.kind === 'deadline' ? TONE_CLASSES[tone] : 'bg-surface-2 text-fg-muted',
         ev.kind === 'deadline' && ev.d.overdue && 'ring-2 ring-danger ring-inset',
+        ev.kind === 'deadline' && ev.d.planningRisk && 'outline-dashed outline-1 -outline-offset-1 outline-st-orange',
       )}
     >
       {ev.kind === 'deadline' ? (
@@ -74,7 +75,14 @@ export function CalendarView() {
     const out: Ev[] = [];
     for (const t of tasks) {
       const d = map.get(t.appId)!;
-      if (t.deadline) out.push({ date: t.deadline, kind: 'deadline', task: t, d, label: 'Deadline' });
+      if (t.deadline)
+        out.push({
+          date: t.deadline,
+          kind: 'deadline',
+          task: t,
+          d,
+          label: d.planned ? `Deadline · awaiting CMC${d.planningRisk ? ' (planning risk)' : ''}` : 'Deadline',
+        });
       if (layers.completion && t.completionDate) out.push({ date: t.completionDate, kind: 'completion', task: t, d, label: 'Completed' });
       if (layers.milestones) for (const k of MILESTONES) if (t.m[k]?.date) out.push({ date: t.m[k]!.date!, kind: 'milestone', task: t, d, label: MILESTONE_SHORT[k] });
     }
@@ -93,7 +101,7 @@ export function CalendarView() {
   const { m: curMonth, y: curYear } = parseISO(month);
 
   const exportIcs = async () => {
-    const mine = all.filter((t) => (sup ? true : t.assignee === user) && map.get(t.appId)!.active && t.deadline);
+    const mine = all.filter((t) => (sup ? true : t.assignee === user) && !map.get(t.appId)!.finished && t.deadline);
     const ics = buildICS(mine, sup ? 'Labeling team deadlines' : `${user} — labeling deadlines`);
     await saveFile(new Blob([ics], { type: 'text/calendar' }), `labeling-deadlines-${user.split(' ')[0].toLowerCase()}.ics`);
     toast.success(`Exported ${mine.length} deadlines`, { body: 'Open the .ics file to add them to Outlook.' });

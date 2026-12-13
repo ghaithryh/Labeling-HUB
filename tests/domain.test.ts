@@ -110,17 +110,22 @@ describe('stage derivation', () => {
 });
 
 describe('overdue and waiting', () => {
-  it('is overdue only after the deadline and while not finished', () => {
-    expect(isOverdue(task({ deadline: '2026-12-12' }), TODAY)).toBe(true);
-    expect(isOverdue(task({ deadline: '2026-12-13' }), TODAY)).toBe(false);
-    expect(isOverdue(task({ deadline: '2026-12-01', status: 'Completed' }), TODAY)).toBe(false);
-    expect(isOverdue(task({ deadline: '2026-12-01', status: 'On-hold' }), TODAY)).toBe(false);
-    expect(isOverdue(task({ deadline: '2026-12-01', m: { uploaded: { date: '2026-11-30' } } }), TODAY)).toBe(false);
-    expect(isOverdue(task({}), TODAY)).toBe(false);
+  // Active = CMC received. Awaiting-CMC tasks never count as labeling overdue.
+  const act = (over: Partial<Task> = {}) => task({ ...over, m: { cmcReceived: { date: '2026-11-01' }, ...over.m } });
+  it('is overdue only after the deadline and while active', () => {
+    expect(isOverdue(act({ deadline: '2026-12-12' }), TODAY)).toBe(true);
+    expect(isOverdue(act({ deadline: '2026-12-13' }), TODAY)).toBe(false);
+    expect(isOverdue(act({ deadline: '2026-12-01', status: 'Completed' }), TODAY)).toBe(false);
+    expect(isOverdue(act({ deadline: '2026-12-01', status: 'On-hold' }), TODAY)).toBe(false);
+    expect(isOverdue(act({ deadline: '2026-12-01', m: { uploaded: { date: '2026-11-30' } } }), TODAY)).toBe(false);
+    expect(isOverdue(act({}), TODAY)).toBe(false);
+    // Awaiting CMC: not overdue, even past the deadline
+    expect(isOverdue(task({ deadline: '2026-12-01' }), TODAY)).toBe(false);
   });
   it('computes due soon and days until deadline', () => {
-    expect(isDueSoon(task({ deadline: '2026-12-20' }), TODAY)).toBe(true);
-    expect(isDueSoon(task({ deadline: '2026-12-21' }), TODAY)).toBe(false);
+    expect(isDueSoon(act({ deadline: '2026-12-20' }), TODAY)).toBe(true);
+    expect(isDueSoon(act({ deadline: '2026-12-21' }), TODAY)).toBe(false);
+    expect(isDueSoon(task({ deadline: '2026-12-20' }), TODAY)).toBe(false);
     expect(daysUntilDeadline(task({ deadline: '2026-12-10' }), TODAY)).toBe(-3);
   });
   it('counts days waiting on Design / SR / PV only', () => {
@@ -165,13 +170,15 @@ describe('metrics', () => {
   });
   it('builds workload, bottlenecks and hints', () => {
     const tasks = [
-      task({ appId: 'a', assignee: 'Ghaith', deadline: '2026-12-01', docs: { ...emptyDocs(), pil: 4 } }),
+      task({ appId: 'a', assignee: 'Ghaith', deadline: '2026-12-01', m: { cmcReceived: { date: '2026-11-20' } }, docs: { ...emptyDocs(), pil: 4 } }),
+      // Awaiting CMC: visible as planned, but not workload or overdue
+      task({ appId: 'e', assignee: 'Ghaith', deadline: '2026-12-01', docs: { ...emptyDocs(), box: 50 } }),
       task({ appId: 'b', assignee: 'Majd', status: 'Completed' }),
       task({ appId: 'c', assignee: 'Majd', m: { designRequested: { date: '2026-12-03' } }, docs: { ...emptyDocs(), box: 10 } }),
       task({ appId: 'd', assignee: 'Eyad', m: { mockupReceived: { date: 'x' }, srSent: { date: '2026-12-08' }, pvSent: { date: '2026-12-09' } }, docs: { ...emptyDocs(), spc: 4 } }),
     ];
     const load = memberWorkload(tasks, TODAY);
-    expect(load.find((l) => l.member === 'Ghaith')).toMatchObject({ active: 1, overdue: 1, activeDeliverables: 4 });
+    expect(load.find((l) => l.member === 'Ghaith')).toMatchObject({ active: 1, overdue: 1, activeDeliverables: 4, planned: 1 });
     expect(load.find((l) => l.member === 'Majd')).toMatchObject({ active: 1, completed: 1 });
     const b = bottlenecks(tasks, TODAY);
     expect(b.find((x) => x.party === 'Design')).toMatchObject({ count: 1, avgDays: 10 });

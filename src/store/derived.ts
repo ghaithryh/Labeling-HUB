@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { todayISO } from '@/domain/dates';
 import { daysUntilDeadline, daysWaiting, isDueSoon, isOverdue, isStale, totalDeliverables } from '@/domain/overdue';
+import { activationDate, cmcAmbiguity, lifecycleOfStage, planningRisk, type CmcAmbiguity, type Lifecycle, type PlanningRisk } from '@/domain/lifecycle';
 import { deriveStage, isFinished, nextAction, type NextAction } from '@/domain/stage';
 import type { ISODate, PendingWith, Stage, Task } from '@/domain/types';
 import { useApp } from './index';
@@ -11,7 +12,18 @@ export interface Derived {
   stage: Stage;
   pendingWith: PendingWith | null;
   finished: boolean;
+  /** planned = awaiting CMC (visible, not active work); active = CMC received; finished. */
+  lifecycle: Lifecycle;
+  /** CMC received (labeling clock running) and not finished. Excludes awaiting CMC. */
   active: boolean;
+  /** Awaiting CMC. */
+  planned: boolean;
+  /** Submission/planning risk while waiting for CMC (separate from labeling overdue). */
+  planningRisk: PlanningRisk;
+  /** CMC state can't be determined from the data — needs supervisor review. */
+  cmcFlag: CmcAmbiguity;
+  /** Date the labeling clock started (CMC date, or first later step when CMC is missing). */
+  activatedOn?: ISODate;
   overdue: boolean;
   dueSoon: boolean;
   daysLeft: number | null;
@@ -28,11 +40,17 @@ export function computeDerived(
 ): Derived {
   const { stage, pendingWith } = deriveStage(t);
   const finished = isFinished(stage);
+  const lifecycle = lifecycleOfStage(stage);
   return {
     stage,
     pendingWith,
     finished,
-    active: !finished,
+    lifecycle,
+    active: lifecycle === 'active',
+    planned: lifecycle === 'planned',
+    planningRisk: planningRisk(t, today, Math.max(14, opts.dueSoonDays)),
+    cmcFlag: cmcAmbiguity(t),
+    activatedOn: activationDate(t).date,
     overdue: isOverdue(t, today),
     dueSoon: isDueSoon(t, today, opts.dueSoonDays),
     daysLeft: daysUntilDeadline(t, today),

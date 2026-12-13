@@ -24,7 +24,7 @@ export const DEFAULT_TEAM_COLUMNS: ColumnId[] = ['product', 'countries', 'type',
 
 export function defaultList(team = false): ListPrefs {
   return {
-    view: team ? 'all' : 'active',
+    view: team ? 'all' : 'open',
     filters: { ...EMPTY_FILTERS },
     sort: { key: 'deadline', dir: 'asc' },
     columns: [...(team ? DEFAULT_TEAM_COLUMNS : DEFAULT_TASK_COLUMNS)],

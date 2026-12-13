@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { AlarmClock, CalendarClock, CheckCircle2, Clock4, FileStack, Hourglass, Layers, MessageSquareShare, PartyPopper, Zap } from 'lucide-react';
+import { AlarmClock, CalendarClock, CheckCircle2, Clock4, FileStack, Hourglass, Layers, MessageSquareShare, PackageOpen, PartyPopper, Zap } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useApp } from '@/store';
 import { useDerivedMap, useTaskList } from '@/store/derived';
@@ -18,6 +18,8 @@ import { Tooltip } from '@/components/ui/overlays';
 import { toast } from '@/components/ui/toast';
 import { copyText } from '@/lib/share';
 import { actions, followUpMessage } from '../product/taskActions';
+import { CurrentlyWorking } from './CurrentlyWorking';
+import { flattenDeliverables, WORKING_STATUSES } from '@/domain/deliverables';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -46,20 +48,26 @@ export function MyDay() {
       dueWeek = 0,
       waiting = 0,
       doneMonth = 0,
-      docs = 0;
+      docs = 0,
+      planned = 0,
+      atRisk = 0;
     for (const t of mine) {
       const d = map.get(t.appId)!;
       if (d.active) {
         active++;
         docs += d.deliverables;
       }
+      if (d.planned) planned++;
+      if (d.planningRisk) atRisk++;
       if (d.overdue) overdue++;
       if (d.dueSoon) dueWeek++;
       if (d.active && (d.pendingWith === 'Design' || d.pendingWith === 'SR' || d.pendingWith === 'PV' || d.pendingWith === 'SR & PV')) waiting++;
       if (d.stage === 'Completed' && completedOn(t)?.startsWith(ym)) doneMonth++;
     }
-    return { active, overdue, dueWeek, waiting, doneMonth, docs };
-  }, [mine, map, today]);
+        // Deliverables explicitly in progress (any task, counted per deliverable, never per task).
+    const workingDl = flattenDeliverables(all).filter((r) => !r.d.implied && WORKING_STATUSES.includes(r.d.status) && (sup || r.d.assignee === user)).length;
+    return { active, overdue, dueWeek, waiting, doneMonth, docs, planned, atRisk, workingDl };
+  }, [mine, map, today, all, sup, user]);
 
   const needsAction = useMemo(
     () =>
@@ -91,7 +99,7 @@ export function MyDay() {
     const start = startOfWeek(today, 0);
     return Array.from({ length: 7 }, (_, i) => {
       const date = addDays(start, i);
-      const tasks = mine.filter((t) => t.deadline === date && map.get(t.appId)!.active);
+      const tasks = mine.filter((t) => t.deadline === date && !map.get(t.appId)!.finished);
       return { date, tasks };
     });
   }, [mine, map, today]);
@@ -102,7 +110,20 @@ export function MyDay() {
     { label: `Due in ${settings.dueSoonDays} days`, value: k.dueWeek, icon: <CalendarClock className="h-4 w-4" />, go: () => navigate('tasks', { query: { flag: 'dueSoon' } }) },
     { label: 'Waiting on others', value: k.waiting, icon: <Hourglass className="h-4 w-4" />, go: () => navigate('tasks', { query: { flag: 'waiting' } }) },
     { label: 'Completed this month', value: k.doneMonth, icon: <CheckCircle2 className="h-4 w-4" />, go: () => navigate('tasks', { query: { view: 'completed' } }), tone: 'success' as const },
-    { label: 'Deliverables in progress', value: k.docs, icon: <FileStack className="h-4 w-4" />, go: () => navigate('tasks', { query: { view: 'active' } }) },
+    {
+      label: 'Awaiting CMC',
+      value: k.planned,
+      hint: k.atRisk ? `${k.atRisk} with planning risk` : 'planned, not active',
+      icon: <PackageOpen className="h-4 w-4" />,
+      go: () => navigate('tasks', { query: { view: 'planned' } }),
+    },
+    {
+      label: 'Deliverables in progress',
+      value: k.workingDl,
+      hint: `${k.docs} docs on active tasks`,
+      icon: <FileStack className="h-4 w-4" />,
+      go: () => document.querySelector('[data-testid="currently-working"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    },
   ];
 
   return (
@@ -121,10 +142,10 @@ export function MyDay() {
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-6" data-tour="kpis">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4 xl:grid-cols-7" data-tour="kpis">
         {kpis.map((x, i) => (
           <motion.div key={x.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-            <Stat label={x.label} value={x.value} icon={x.icon} tone={x.tone} onClick={x.go} className="h-full" />
+            <Stat label={x.label} value={x.value} hint={'hint' in x ? x.hint : undefined} icon={x.icon} tone={'tone' in x ? x.tone : undefined} onClick={x.go} className="h-full" />
           </motion.div>
         ))}
       </div>
@@ -223,6 +244,8 @@ export function MyDay() {
         </Card>
       </div>
 
+      <CurrentlyWorking tasks={all} user={user} map={map} />
+
       <Card className="mt-4">
         <CardHeader title="This week" subtitle="Deadlines Sunday → Saturday" icon={<CalendarClock className="h-4 w-4 text-fg-muted" />} action={<button className="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300" onClick={() => navigate('calendar')}>Open calendar</button>} />
         <div className="-mx-1 flex snap-x gap-2 overflow-x-auto p-3 scrollbar-none sm:grid sm:grid-cols-7 sm:p-4">
@@ -237,8 +260,9 @@ export function MyDay() {
                 </div>
                 <div className="space-y-1">
                   {tasks.slice(0, 3).map((t) => (
-                    <button key={t.appId} onClick={() => openTask(t.appId)} className={cn('block w-full truncate rounded-md px-1.5 py-1 text-left text-[11px] font-medium', map.get(t.appId)!.overdue ? 'bg-danger-bg text-danger-fg' : 'bg-surface-2 text-fg hover:bg-surface-3')}>
+                    <button key={t.appId} onClick={() => openTask(t.appId)} title={map.get(t.appId)!.planned ? 'Awaiting CMC (planned)' : undefined} className={cn('block w-full truncate rounded-md px-1.5 py-1 text-left text-[11px] font-medium', map.get(t.appId)!.overdue ? 'bg-danger-bg text-danger-fg' : map.get(t.appId)!.planned ? 'border border-dashed border-line-strong text-fg-muted' : 'bg-surface-2 text-fg hover:bg-surface-3')}>
                       {t.productName}
+                      {map.get(t.appId)!.planned && <span className="sr-only"> (awaiting CMC)</span>}
                     </button>
                   ))}
                   {tasks.length > 3 && <span className="block px-1 text-[11px] text-fg-subtle">+{tasks.length - 3}</span>}

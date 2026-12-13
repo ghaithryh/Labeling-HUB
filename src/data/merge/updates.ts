@@ -98,7 +98,7 @@ export function previewMerge(tasks: Record<string, Task>, files: UpdatesFile[]):
       items.push({ key, change: c, status: 'missing', current: undefined, apply: false });
       return;
     }
-    if (isMember(c.by) && !canEditField(c.by, task, c.field)) {
+    if (isMember(c.by) && !canEditField(c.by, task, c.field, c.value)) {
       items.push({ key, change: c, status: 'not-permitted', current: getField(task, c.field), apply: false, conflictReason: `${c.by} is not assigned to this task` });
       return;
     }

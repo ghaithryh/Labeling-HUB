@@ -4,8 +4,10 @@
 // (xlsx-js-style), so it runs in the browser and in tests.
 import { isoToExcelSerial } from '@/domain/dates';
 import { deriveStage } from '@/domain/stage';
-import type { Status, Task } from '@/domain/types';
-import { APP_ID_HEADER, COLUMNS, PLAN_SHEET_NAME, type ColumnDef } from '../columns';
+import type { DocKey, Status, Task } from '@/domain/types';
+import { DELIVERABLE_FILL, deliverableStatusText } from '@/domain/deliverables';
+import { APP_ID_HEADER, COLUMNS, DELIVERABLE_STATUS_HEADER, PLAN_SHEET_NAME, type ColumnDef } from '../columns';
+import { classifyFill } from '../import/colors';
 import { NOTES_MARKER, ROUNDS_MARKER, encodeCycles, encodeThread, joinBlock } from '../embedded';
 import { formatMonth } from '../import/clean';
 
@@ -39,6 +41,21 @@ export function statusFill(task: Pick<Task, 'status' | 'm'>): string | undefined
   return undefined;
 }
 
+/**
+ * Fill for a deliverable cell: the canonical colour for its tracked status. When the imported
+ * colour already meant that status it is kept as-is (so close shades survive a round trip);
+ * an unrecognised imported colour with no tracked status is written back unchanged.
+ */
+export function deliverableFill(task: Pick<Task, 'dl' | 'raw'>, key: DocKey): string | undefined {
+  const d = task.dl?.[key];
+  if (d) {
+    if (d.colorRaw && classifyFill(d.colorRaw).status === d.status) return d.colorRaw;
+    return DELIVERABLE_FILL[d.status];
+  }
+  const raw = task.raw?.[`fill.docs.${key}`];
+  return typeof raw === 'string' ? raw : undefined;
+}
+
 const DATE_FMT = 'dd/mm/yyyy';
 const dateCell = (iso: string): CellSpec => ({ t: 'n', v: isoToExcelSerial(iso), z: DATE_FMT, s: { numFmt: DATE_FMT } });
 const textCell = (v: string): CellSpec => ({ t: 's', v });
@@ -69,8 +86,13 @@ export function cellFor(task: Task, c: ColumnDef): CellSpec | undefined {
     case 'date':
       return typeof value === 'string' && value ? dateCell(value) : undefined;
     case 'doc': {
-      if (raw !== undefined && !value) return rawCell(raw);
-      return typeof value === 'number' && value > 0 ? { t: 'n', v: value } : undefined;
+      const cell = raw !== undefined && !value ? rawCell(raw) : typeof value === 'number' && value > 0 ? ({ t: 'n', v: value } as CellSpec) : undefined;
+      const fill = deliverableFill(task, c.field.slice(5) as DocKey);
+      if (!fill) return cell;
+      // A fill with no value still needs a cell to carry the colour.
+      const out: CellSpec = cell ?? { t: 's', v: '' };
+      out.s = { ...(out.s ?? {}), fill: { patternType: 'solid', fgColor: { rgb: fill } } };
+      return out;
     }
     case 'milestone': {
       const step = value as { date?: string; tag?: string } | undefined;
@@ -115,7 +137,10 @@ const HEADER_STYLE = {
 
 export function buildPlanSheet(XLSX: XLSXLike, tasks: Task[]): import('xlsx').WorkSheet {
   const extras = extraColumns(tasks);
-  const headers = [...COLUMNS.map((c) => c.header), APP_ID_HEADER, ...extras];
+  const withDl = tasks.some((t) => t.dl && Object.keys(t.dl).length);
+  // Explicit, machine-readable status column (after App ID) so statuses survive without relying on colour.
+  const headers = [...COLUMNS.map((c) => c.header), APP_ID_HEADER, ...(withDl ? [DELIVERABLE_STATUS_HEADER] : []), ...extras];
+  const extraStart = COLUMNS.length + 1 + (withDl ? 1 : 0);
   const ws: import('xlsx').WorkSheet = {};
   headers.forEach((h, ci) => {
     ws[XLSX.utils.encode_cell({ r: 0, c: ci })] = { t: 's', v: h, s: HEADER_STYLE } as import('xlsx').CellObject;
@@ -127,9 +152,13 @@ export function buildPlanSheet(XLSX: XLSXLike, tasks: Task[]): import('xlsx').Wo
       if (cell) ws[XLSX.utils.encode_cell({ r, c: ci })] = cell as import('xlsx').CellObject;
     });
     ws[XLSX.utils.encode_cell({ r, c: COLUMNS.length })] = { t: 's', v: task.appId } as import('xlsx').CellObject;
+    if (withDl) {
+      const text = deliverableStatusText(task);
+      if (text) ws[XLSX.utils.encode_cell({ r, c: COLUMNS.length + 1 })] = { t: 's', v: text } as import('xlsx').CellObject;
+    }
     extras.forEach((h, ei) => {
       const cell = rawCell(task.raw?.[`col:${h}`]);
-      if (cell) ws[XLSX.utils.encode_cell({ r, c: COLUMNS.length + 1 + ei })] = cell as import('xlsx').CellObject;
+      if (cell) ws[XLSX.utils.encode_cell({ r, c: extraStart + ei })] = cell as import('xlsx').CellObject;
     });
   });
   ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(tasks.length, 1), c: headers.length - 1 } });
