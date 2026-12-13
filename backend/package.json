@@ -1,0 +1,24 @@
+{
+  "name": "labeling-hub-api",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Labeling Hub backend scaffold (Azure Functions). NOT CONNECTED to any tenant. Not part of the GitHub Pages build.",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/index.js --external:@azure/functions --external:@azure/identity --external:@azure/storage-blob --external:jose --alias:@=../src",
+    "start": "func start"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.6.0",
+    "@azure/identity": "^4.5.0",
+    "@azure/storage-blob": "^12.26.0",
+    "jose": "^5.9.6"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "esbuild": "^0.24.0",
+    "typescript": "~5.6.3"
+  }
+}

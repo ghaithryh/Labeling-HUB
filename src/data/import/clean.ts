@@ -36,6 +36,7 @@ import {
   RA_PERSON_ALIASES,
   SUBMISSION_TYPE_ALIASES,
   aliasKey,
+  deriveRaAliases,
 } from './aliases';
 import { detectDateSwaps, type DateFieldKey, type DateFields } from './dateSwap';
 import { parseDateCell, parseTag } from './dates';
@@ -94,8 +95,9 @@ export function normalizeSubmissionType(s: string): string {
   return SUBMISSION_TYPE_ALIASES[aliasKey(s)] ?? s;
 }
 
-export function normalizeRaPerson(s: string): string {
-  return RA_PERSON_ALIASES[aliasKey(s)] ?? s;
+export function normalizeRaPerson(s: string, derived: Record<string, string> = {}): string {
+  const k = aliasKey(s);
+  return RA_PERSON_ALIASES[k] ?? derived[k] ?? s;
 }
 
 export function parseMonth(v: unknown): number | undefined {
@@ -226,6 +228,8 @@ export function cleanGrid(grid: Grid, opts: CleanOptions = {}): ImportResult {
   };
   const dlFindings: { finding: DeliverableCellFinding; bucket: 'approximate' | 'unknown' | 'statusColumnProblems' }[] = [];
   const seenIds = new Set<string>();
+  const raIndex = index.get('raPerson');
+  const derivedRa = deriveRaAliases(raIndex == null ? [] : grid.rows.map((r) => String(r.cells[raIndex] ?? '')));
 
   for (const { rowNumber, cells, fills } of grid.rows) {
     const cell = (field: string): unknown => {
@@ -335,7 +339,7 @@ export function cleanGrid(grid: Grid, opts: CleanOptions = {}): ImportResult {
         case 'raPerson': {
           const t = text(c);
           if (!t) break;
-          const n = normalizeRaPerson(t);
+          const n = normalizeRaPerson(t, derivedRa);
           if (n !== t) fixes.add('RA person alias', column, t, n, rowNumber);
           task.raPerson = n;
           break;
