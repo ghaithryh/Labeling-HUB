@@ -1,0 +1,106 @@
+/*
+ * Labeling Hub theme tokens — every colour lives here.
+ * Values are space-separated RGB channels so Tailwind can apply opacity (e.g. bg-brand-500/10).
+ * Brand coral is an approximation of Hikma coral; change --brand-* to adjust the whole app.
+ */
+:root {
+  /* Brand coral scale (500 = #FF5C57) */
+  --brand-50: 255 241 240;
+  --brand-100: 255 222 220;
+  --brand-200: 255 194 191;
+  --brand-300: 255 155 151;
+  --brand-400: 255 122 117;
+  --brand-500: 255 92 87;
+  --brand-600: 214 58 53;   /* #D63A35 — white text passes AA (4.65:1) */
+  --brand-700: 184 46 42;
+  --brand-800: 150 38 35;
+  --brand-900: 120 33 31;
+
+  /* Navy / ink (sidebar, headings) */
+  --ink-900: 15 21 36;
+  --ink-800: 31 42 68;      /* #1F2A44 */
+  --ink-700: 44 58 92;
+  --ink-600: 64 80 120;
+
+  /* Semantic surfaces — light */
+  --bg: 247 248 250;
+  --surface: 255 255 255;
+  --surface-2: 243 245 248;
+  --surface-3: 233 237 242;
+  --border: 226 231 238;
+  --border-strong: 203 211 222;
+  --text: 22 30 48;
+  --text-muted: 92 104 124;   /* 4.9:1 on white */
+  --text-subtle: 128 140 158;
+  --sidebar: 31 42 68;
+  --sidebar-text: 203 213 230;
+  --sidebar-active: 255 255 255;
+  --ring: 255 92 87;
+  --shadow-color: 22 30 48;
+
+  /* Excel colour code, toned for UI pills (tinted bg + darker text, WCAG AA) */
+  --st-green-raw: 146 208 80;   /* #92D050 Completed */
+  --st-green-bg: 232 246 214;
+  --st-green-fg: 59 107 14;
+  --st-pink-raw: 250 67 207;    /* #FA43CF Pending feedback SR/PV */
+  --st-pink-bg: 253 227 247;
+  --st-pink-fg: 154 20 120;
+  --st-orange-raw: 255 192 0;   /* #FFC000 Dropped / On hold */
+  --st-orange-bg: 255 242 204;
+  --st-orange-fg: 138 90 0;
+  --st-blue-raw: 0 176 240;     /* #00B0F0 Already fulfilled */
+  --st-blue-bg: 221 244 253;
+  --st-blue-fg: 0 101 140;
+  --st-yellow-raw: 255 255 0;   /* #FFFF00 Mockup upload */
+  --st-yellow-bg: 255 251 179;
+  --st-yellow-fg: 107 99 0;
+  --st-violet-bg: 237 233 254;  /* Awaiting design */
+  --st-violet-fg: 91 33 182;
+  --st-violet-raw: 139 92 246;
+  --st-slate-bg: 236 239 244;   /* Awaiting CMC / neutral */
+  --st-slate-fg: 64 76 96;
+  --st-slate-raw: 148 163 184;
+  --st-coral-bg: 255 228 226;   /* Needs labeling action */
+  --st-coral-fg: 168 40 36;
+  --st-coral-raw: 255 92 87;
+  --danger: 220 38 38;
+  --danger-bg: 254 226 226;
+  --danger-fg: 153 27 27;
+  --success: 22 163 74;
+  --warning: 217 119 6;
+}
+
+.dark {
+  --bg: 11 16 28;
+  --surface: 18 25 41;
+  --surface-2: 24 33 53;
+  --surface-3: 33 44 68;
+  --border: 39 51 77;
+  --border-strong: 56 71 102;
+  --text: 232 237 245;
+  --text-muted: 160 173 194;
+  --text-subtle: 120 134 158;
+  --sidebar: 13 19 33;
+  --sidebar-text: 168 182 206;
+  --sidebar-active: 255 255 255;
+  --shadow-color: 0 0 0;
+
+  --st-green-bg: 27 43 29;
+  --st-green-fg: 168 220 114;
+  --st-pink-bg: 58 23 52;
+  --st-pink-fg: 247 155 226;
+  --st-orange-bg: 51 40 11;
+  --st-orange-fg: 255 212 92;
+  --st-blue-bg: 14 42 54;
+  --st-blue-fg: 111 210 247;
+  --st-yellow-bg: 47 45 14;
+  --st-yellow-fg: 242 236 92;
+  --st-violet-bg: 39 30 70;
+  --st-violet-fg: 196 181 253;
+  --st-slate-bg: 33 42 60;
+  --st-slate-fg: 184 196 214;
+  --st-coral-bg: 61 25 27;
+  --st-coral-fg: 255 158 154;
+  --danger-bg: 69 20 24;
+  --danger-fg: 252 165 165;
+}
