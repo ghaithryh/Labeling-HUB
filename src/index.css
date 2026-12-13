@@ -188,18 +188,27 @@ html.tour-lock [data-scroll-root] {
 }
 
 /*
- * The dot after "hikma" is always Hikma red: a fixed colour, not a theme token, so light/dark
+ * The "hikma." wordmark (text and dot) is always Hikma red: a fixed colour, not a theme token, so light/dark
  * themes, forced-colours/high-contrast mode and print settings can't change it. Replace the value
  * here if an approved logo asset or brand colour is supplied.
  */
 :root {
   --hikma-red: #ff5c57;
 }
-.hikma-dot {
+.hikma-dot,
+.hikma-wordmark {
   color: var(--hikma-red) !important;
   -webkit-text-fill-color: var(--hikma-red);
   forced-color-adjust: none;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
   filter: none;
+}
+
+/* Tour backdrop: clearly visible in both themes (a navy wash vanishes on the dark theme). */
+:root {
+  --tour-backdrop: rgb(15 20 35 / 0.55);
+}
+:root.dark {
+  --tour-backdrop: rgb(0 0 0 / 0.72);
 }

@@ -106,7 +106,8 @@ export function DocsCount({ n, className }: { n: number; className?: string }) {
 export function Wordmark({ compact, inverted, className }: { compact?: boolean; inverted?: boolean; className?: string }) {
   return (
     <div className={cn('flex items-center gap-2.5', className)}>
-      <span className={cn('text-[22px] font-bold lowercase leading-none tracking-tight', inverted ? 'text-white' : 'text-fg')}>
+      {/* The wordmark is always Hikma red, whatever the theme. */}
+      <span className="hikma-wordmark text-[22px] font-bold lowercase leading-none tracking-tight">
         hikma
         <span className="hikma-dot" aria-hidden>
           .

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { useApp, usePrefs } from '@/store';
 import { useUI } from '@/store/ui';
-import { navigate } from '@/app/router';
+import { navigate, useRoute } from '@/app/router';
 import { homeView } from '@/app/nav';
 import { isSupervisor } from '@/domain/permissions';
 import { Button } from '@/components/ui/primitives';
@@ -130,7 +130,9 @@ export function Tour() {
     }
   }, [hydrated, user, hasData, prefs.tourDone, open, set]);
 
+  const settled = useRef(false);
   useEffect(() => {
+    settled.current = false;
     if (open) {
       setI(0);
       navigate(homeView(user));
@@ -141,6 +143,17 @@ export function Tour() {
     set({ tourOpen: false });
     if (user) useApp.getState().setPrefs(user, (p) => ({ ...p, tourDone: true }));
   };
+
+  // The tour lives on the home view. Leaving it (keyboard shortcut, back button, link) ends the
+  // tour, so it can never keep another page locked.
+  const route = useRoute();
+  useEffect(() => {
+    if (!open) return;
+    const home = route.view === homeView(user) && !route.taskId;
+    if (home) settled.current = true;
+    else if (settled.current) close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, route.view, route.taskId, user]);
 
   useEffect(() => {
     if (!open) return;
@@ -200,10 +213,10 @@ export function Tour() {
         <div
           data-testid="tour-spotlight"
           className="pointer-events-none absolute rounded-2xl ring-2 ring-brand-500"
-          style={{ left: spot.left, top: spot.top, width: spot.width, height: spot.height, boxShadow: '0 0 0 9999px rgb(15 20 35 / 0.55)' }}
+          style={{ left: spot.left, top: spot.top, width: spot.width, height: spot.height, boxShadow: '0 0 0 9999px var(--tour-backdrop)' }}
         />
       ) : (
-        <div className="absolute inset-0 bg-ink-900/55" />
+        <div className="absolute inset-0" style={{ background: 'var(--tour-backdrop)' }} />
       )}
       <div className="absolute inset-0" onClick={close} aria-hidden />
       <div

@@ -27,7 +27,7 @@ import { cn } from '@/lib/cn';
 import { useApp } from '@/store';
 import { CMC_AMBIGUITY_MESSAGE } from '@/domain/lifecycle';
 import { deliverableProgress, describeDeliverableChange, effectiveDeliverable } from '@/domain/deliverables';
-import { DeliverableChip, DeliverableChips, DeliverablePopover } from '@/components/deliverables';
+import { DeliverableChips, DeliverablePopover, DeliverableStatusPill } from '@/components/deliverables';
 import { useDerivedMap } from '@/store/derived';
 import { useUI } from '@/store/ui';
 import { Avatar } from '@/components/Avatar';
@@ -92,32 +92,36 @@ function DocsTab({ task, editable }: { task: Task; editable: boolean }) {
           const applies = task.docs[k] > 0 || !!task.dl?.[k];
           const dv = effectiveDeliverable(task, k);
           return (
-            <li key={k} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2">
+            <li key={k} className="flex items-center justify-between gap-3 px-3 py-2.5" data-testid={`deliverable-row-${k}`}>
+              {/* Left: name and quantity. Right: this deliverable's status. */}
               <div className="min-w-0">
-                <span className="text-sm font-medium text-fg">{DOC_LABELS[k]}</span>
-                {raw !== undefined && <span className="ml-2 text-[11px] text-fg-muted">Excel: “{String(raw)}”</span>}
-                {applies ? (
-                  <div className="mt-1">
-                    <DeliverablePopover task={task} dkey={k}>
-                      <button type="button" aria-label={`${DOC_LABELS[k]}: ${dv.status}. Edit status`} className="-my-2.5 inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
-                        <DeliverableChip d={dv} />
-                      </button>
-                    </DeliverablePopover>
-                  </div>
-                ) : (
-                  <div className="mt-1 text-[11px] text-fg-subtle">Not part of this task</div>
-                )}
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-sm font-medium text-fg">{DOC_LABELS[k]}</span>
+                  {raw !== undefined && <span className="text-[11px] text-fg-muted">Excel: “{String(raw)}”</span>}
+                </div>
+                <div className="mt-1 flex items-center gap-1">
+                  <Button size="icon" variant="outline" className="h-11 w-11" aria-label={`Fewer ${DOC_LABELS[k]}`} disabled={!editable || task.docs[k] === 0} onClick={() => set(k, task.docs[k] - 1)}>
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <span className="tnum w-10 text-center text-lg font-semibold" aria-live="polite" aria-label={`${DOC_LABELS[k]} quantity`}>
+                    {task.docs[k]}
+                  </span>
+                  <Button size="icon" variant="outline" className="h-11 w-11" aria-label={`More ${DOC_LABELS[k]}`} disabled={!editable} onClick={() => set(k, task.docs[k] + 1)}>
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-center gap-1">
-                <Button size="icon" variant="outline" className="h-11 w-11" aria-label={`Fewer ${DOC_LABELS[k]}`} disabled={!editable || task.docs[k] === 0} onClick={() => set(k, task.docs[k] - 1)}>
-                  <Minus className="h-4 w-4" />
-                </Button>
-                <span className="tnum w-10 text-center text-lg font-semibold" aria-live="polite">
-                  {task.docs[k]}
-                </span>
-                <Button size="icon" variant="outline" className="h-11 w-11" aria-label={`More ${DOC_LABELS[k]}`} disabled={!editable} onClick={() => set(k, task.docs[k] + 1)}>
-                  <Plus className="h-4 w-4" />
-                </Button>
+              <div className="shrink-0 text-right">
+                {applies ? (
+                  <DeliverablePopover task={task} dkey={k}>
+                    <button type="button" aria-label={`${DOC_LABELS[k]}: ${dv.status}. Edit status`} className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                      <DeliverableStatusPill d={dv} />
+                    </button>
+                  </DeliverablePopover>
+                ) : (
+                  <span className="text-xs text-fg-subtle">Not part of this task</span>
+                )}
+                {applies && dv.assignee && <div className="mt-1 text-[11px] text-fg-muted">{dv.assignee}</div>}
               </div>
             </li>
           );
@@ -303,7 +307,7 @@ export function ProductPage({ appId, onClose, variant }: { appId: string; onClos
           )}
         </div>
         <h2 className="text-xl font-semibold leading-tight tracking-tight text-fg sm:text-[22px]">{task.productName}</h2>
-        <DeliverableChips task={task} className="mt-2" />
+        <DeliverableChips task={task} nowrap className="mt-2" />
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <CountryChips countries={task.countries} max={6} />
           <span className="text-xs text-fg-muted">· {task.submissionType || '—'}</span>
