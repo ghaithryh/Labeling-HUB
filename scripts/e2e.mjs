@@ -377,6 +377,27 @@ try {
     const t2 = changedT[0];
     const changedKeys = t2 ? Object.keys({ ...(t2.dl ?? {}), ...(before2.tasks[t2.appId].dl ?? {}) }).filter((k2) => JSON.stringify(t2.dl?.[k2]) !== JSON.stringify(before2.tasks[t2.appId].dl?.[k2])) : [];
     check('Deliverable quick edit changes only that deliverable, with history', changedT.length === 1 && changedKeys.length === 1 && t2.history.at(-1).field === `dl.${changedKeys[0]}` && t2.status === before2.tasks[t2.appId].status, `${lbl} → ${actionName}`);
+    // Chip row under the product name scrolls left/right.
+    await p.keyboard.press('Escape');
+    const crow = p.locator('[role=row] [data-testid=chip-row]').filter({ has: p.getByRole('button', { name: 'Scroll deliverables right' }) }).first();
+    let rowScrolls = false;
+    if (await crow.count()) {
+      await crow.getByRole('button', { name: 'Scroll deliverables right' }).click();
+      await p.waitForTimeout(600);
+      rowScrolls = (await crow.locator('[role=list]').evaluate((e) => e.scrollLeft)) > 20;
+    }
+    check('Deliverable chips under the product name scroll left/right', rowScrolls);
+    // Deliverables tab: quantity on the left under the name, status control on the right.
+    await p.locator('[role=row]').nth(1).click();
+    await p.getByRole('tab', { name: /Deliverables/ }).click();
+    const drow = p.locator('[data-testid^=deliverable-row-]').first();
+    await drow.waitFor();
+    const layout = await drow.evaluate((li) => {
+      const qty = li.querySelector('[aria-label$="quantity"]').getBoundingClientRect();
+      const st = li.querySelector('[aria-label*="Edit status"], .text-fg-subtle').getBoundingClientRect();
+      return qty.right < st.left;
+    });
+    check('Deliverables tab: quantity under the name, status on the right', layout);
     await p.goto(BASE + '#my-day');
     check('My Day shows “Currently working on” with deliverables', (await p.getByTestId('currently-working').count()) === 1);
     await c.close();
