@@ -1,0 +1,19 @@
+node_modules
+dist
+coverage
+*.log
+.DS_Store
+.vite
+playwright-report
+test-results
+
+# Company data must never be committed
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+!fixtures/sample-plan.xlsx
+# JSON exports / backups produced by the app
+labeling-hub-*.json
+*-updates*.json
+*backup*.json
