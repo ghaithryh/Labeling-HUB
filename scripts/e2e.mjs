@@ -66,7 +66,8 @@ async function start(browser, user, viewport = { width: 1440, height: 900 }) {
 async function switchUser(page, name) {
   await page.keyboard.press('Control+k');
   await page.getByPlaceholder(/Search products/).fill(`switch ${name}`);
-  await page.keyboard.press('Enter');
+  // Wait for the filtered option instead of pressing Enter straight away (cmdk filters async).
+  await page.getByRole('option', { name: new RegExp(`Switch to ${name}`, 'i') }).click();
   // First time on this device, the guided tour opens for the new user: skip it.
   await page.getByRole('button', { name: 'Skip tour' }).click({ timeout: 3000 }).catch(() => {});
 }
@@ -351,6 +352,35 @@ try {
     check('Deliverable quick edit changes only that deliverable, with history', changedT.length === 1 && changedKeys.length === 1 && t2.history.at(-1).field === `dl.${changedKeys[0]}` && t2.status === before2.tasks[t2.appId].status, `${lbl} → ${actionName}`);
     await p.goto(BASE + '#my-day');
     check('My Day shows “Currently working on” with deliverables', (await p.getByTestId('currently-working').count()) === 1);
+    await c.close();
+  }
+
+  // ---------- New request: duplicate warning + deliverable quantities ----------
+  {
+    const { ctx: c, page: p } = await start(browser, 'Jomana');
+    await p.goto(BASE + '#tasks');
+    const s = await state(p);
+    const ref = Object.values(s.tasks).find((t) => t.countries.length && t.submissionType);
+    await p.getByRole('button', { name: 'New task' }).first().click();
+    await p.locator('#nt-productName').fill(ref.productName);
+    await p.locator('#nt-countries').fill(ref.countries[0]);
+    await p.locator('#nt-submissionType').fill(ref.submissionType);
+    await p.locator('button[title="Majd"][aria-pressed]').click();
+    await p.locator('#nt-deadline').fill('2027-03-01');
+    const warn = p.getByTestId('duplicate-warning');
+    await warn.waitFor({ timeout: 4000 });
+    const n0 = Object.keys(s.tasks).length;
+    await p.getByRole('button', { name: 'Create task' }).click();
+    await p.waitForTimeout(300);
+    const blocked = Object.keys((await state(p)).tasks).length === n0;
+    await p.getByLabel('SPC quantity').fill('2');
+    await warn.getByRole('checkbox').check();
+    await p.getByRole('button', { name: 'Create task' }).click();
+    await p.waitForTimeout(400);
+    const s2 = await state(p);
+    const created = Object.values(s2.tasks).find((t) => !s.tasks[t.appId]);
+    check('New request warns about duplicates and needs explicit confirmation', blocked && !!created && Object.keys(s2.tasks).length === n0 + 1, ref.productName);
+    check('New request records deliverable quantities', created?.docs?.spc === 2, JSON.stringify(created?.docs ?? {}));
     await c.close();
   }
 } catch (e) {

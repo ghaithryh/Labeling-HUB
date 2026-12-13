@@ -99,7 +99,7 @@ function DocsTab({ task, editable }: { task: Task; editable: boolean }) {
                 {applies ? (
                   <div className="mt-1">
                     <DeliverablePopover task={task} dkey={k}>
-                      <button type="button" aria-label={`${DOC_LABELS[k]}: ${dv.status}. Edit status`} className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                      <button type="button" aria-label={`${DOC_LABELS[k]}: ${dv.status}. Edit status`} className="-my-2.5 inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
                         <DeliverableChip d={dv} />
                       </button>
                     </DeliverablePopover>

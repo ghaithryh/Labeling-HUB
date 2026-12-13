@@ -181,34 +181,12 @@ export function NewTaskDialog() {
           submit();
         }}
       >
-        {field('productName', 'Product name *', <Input {...bind('productName')} list="nt-products" autoFocus placeholder="e.g. Zentrovax 20 mg Tablets" />, true)}
-        <datalist id="nt-products">{suggestions.products.slice(0, 300).map((p) => <option key={p} value={p} />)}</datalist>
-        {field('countries', 'Countries * (comma-separated)', <Input {...bind('countries')} list="nt-countries" placeholder="Jordan, Iraq" />)}
-        <datalist id="nt-countries">{KNOWN_COUNTRIES.map((c) => <option key={c} value={c} />)}</datalist>
-        {field('submissionType', 'Type of submission *', <Input {...bind('submissionType')} list="nt-types" placeholder="Artwork update" />)}
-        <datalist id="nt-types">{suggestions.types.map((p) => <option key={p} value={p} />)}</datalist>
-        {field(
-          'assignee',
-          'Labeling person *',
-          <div className="flex gap-1.5">
-            {MEMBERS.map((m) => (
-              <button key={m} type="button" onClick={() => setF({ ...f, assignee: m })} aria-pressed={f.assignee === m} title={m} className={`grid h-11 flex-1 place-items-center rounded-xl border ${f.assignee === m ? 'border-brand-500 bg-brand-500/10' : 'border-line'}`}>
-                <Avatar name={m} size="sm" />
-              </button>
-            ))}
-          </div>,
-        )}
-        {field('raDivision', 'RA division', <Select {...bind('raDivision')}><option value="">—</option>{RA_DIVISIONS.map((d) => <option key={d}>{d}</option>)}</Select>)}
-        {field('raPerson', 'RA person', <Input {...bind('raPerson')} list="nt-ra" />)}
-        <datalist id="nt-ra">{suggestions.ra.map((p) => <option key={p} value={p} />)}</datalist>
-        {field('month', 'Month', <Select {...bind('month')}><option value="">—</option>{MONTH_NAMES.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}</Select>)}
-        {field('priority', 'Priority', <Select {...bind('priority')}><option value="">—</option>{['1', 'A', 'B', 'C'].map((p) => <option key={p}>{p}</option>)}</Select>)}
-        {field('requestDate', 'Request date', <Input type="date" {...bind('requestDate')} />)}
-        {field('deadline', 'Deadline *', <Input type="date" {...bind('deadline')} />)}
-        {field('actualDate', 'Actual (target) date', <Input type="date" {...bind('actualDate')} />)}
-        {field('status', 'Status', <Select {...bind('status')}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</Select>)}
-        {field('braille', 'Braille', <Select {...bind('braille')}><option value="">—</option><option>Yes</option><option>No</option><option>NA</option></Select>)}
-        {field('qrCode', 'QR code', <Select {...bind('qrCode')}><option value="">—</option><option>Yes</option><option>No</option><option>NA</option></Select>)}
+        {field('productName', 'Product name *', <Input {...bind('productName')} list="nt-products-list" autoFocus placeholder="e.g. Zentrovax 20 mg Tablets" />, true)}
+        <datalist id="nt-products-list">{suggestions.products.slice(0, 300).map((p) => <option key={p} value={p} />)}</datalist>
+        {field('countries', 'Countries * (comma-separated)', <Input {...bind('countries')} list="nt-countries-list" placeholder="Jordan, Iraq" />)}
+        <datalist id="nt-countries-list">{KNOWN_COUNTRIES.map((c) => <option key={c} value={c} />)}</datalist>
+        {field('submissionType', 'Type of submission *', <Input {...bind('submissionType')} list="nt-types-list" placeholder="Artwork update" />)}
+        <datalist id="nt-types-list">{suggestions.types.map((p) => <option key={p} value={p} />)}</datalist>
         {dupes.length > 0 && (
           <div role="alert" className="rounded-xl border border-st-orange/40 bg-st-orange-bg/60 p-3 text-xs text-st-orange-fg sm:col-span-2" data-testid="duplicate-warning">
             <p className="font-semibold">{hardDupe ? 'Possible duplicate request' : 'Similar tasks already exist'}</p>
@@ -230,6 +208,28 @@ export function NewTaskDialog() {
             )}
           </div>
         )}
+        {field(
+          'assignee',
+          'Labeling person *',
+          <div className="flex gap-1.5">
+            {MEMBERS.map((m) => (
+              <button key={m} type="button" onClick={() => setF({ ...f, assignee: m })} aria-pressed={f.assignee === m} title={m} className={`grid h-11 flex-1 place-items-center rounded-xl border ${f.assignee === m ? 'border-brand-500 bg-brand-500/10' : 'border-line'}`}>
+                <Avatar name={m} size="sm" />
+              </button>
+            ))}
+          </div>,
+        )}
+        {field('raDivision', 'RA division', <Select {...bind('raDivision')}><option value="">—</option>{RA_DIVISIONS.map((d) => <option key={d}>{d}</option>)}</Select>)}
+        {field('raPerson', 'RA person', <Input {...bind('raPerson')} list="nt-ra-list" />)}
+        <datalist id="nt-ra-list">{suggestions.ra.map((p) => <option key={p} value={p} />)}</datalist>
+        {field('month', 'Month', <Select {...bind('month')}><option value="">—</option>{MONTH_NAMES.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}</Select>)}
+        {field('priority', 'Priority', <Select {...bind('priority')}><option value="">—</option>{['1', 'A', 'B', 'C'].map((p) => <option key={p}>{p}</option>)}</Select>)}
+        {field('requestDate', 'Request date', <Input type="date" {...bind('requestDate')} />)}
+        {field('deadline', 'Deadline *', <Input type="date" {...bind('deadline')} />)}
+        {field('actualDate', 'Actual (target) date', <Input type="date" {...bind('actualDate')} />)}
+        {field('status', 'Status', <Select {...bind('status')}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</Select>)}
+        {field('braille', 'Braille', <Select {...bind('braille')}><option value="">—</option><option>Yes</option><option>No</option><option>NA</option></Select>)}
+        {field('qrCode', 'QR code', <Select {...bind('qrCode')}><option value="">—</option><option>Yes</option><option>No</option><option>NA</option></Select>)}
         <fieldset className="sm:col-span-2">
           <legend className="mb-1 text-sm font-medium text-fg">Requested deliverables (quantities)</legend>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">

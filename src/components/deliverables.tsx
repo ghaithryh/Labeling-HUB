@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Ban, BadgeCheck, CheckCircle2, Circle, Eye, History, Images, PauseCircle, PenLine, Undo2, Wrench } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { useBreakpoint } from '@/lib/useMedia';
 import { useApp } from '@/store';
 import { todayISO, formatDate } from '@/domain/dates';
 import { formatDateTime } from '@/lib/format';
@@ -89,6 +90,20 @@ export function DeliverableChips({ task, size = 'sm', max, className, nowrap }: 
   const shown = max ? list.slice(0, max) : list;
   const more = list.length - shown.length;
   const p = deliverableProgress(task);
+  // Phones: chips are read-only labels (too small to tap reliably); tapping the card opens the
+  // task, whose Deliverables tab has full-size edit controls.
+  const phone = useBreakpoint() === 'phone';
+  if (phone)
+    return (
+      <div className={cn('flex min-w-0 items-center gap-1', nowrap ? 'flex-nowrap overflow-hidden' : 'flex-wrap', className)} role="list" aria-label={`Deliverables: ${p.done} of ${p.total} completed`}>
+        {shown.map((d) => (
+          <span role="listitem" key={d.key} title={tooltip(d)}>
+            <DeliverableChip d={d} size={size} />
+          </span>
+        ))}
+        {more > 0 && <span className="text-[11px] font-medium text-fg-subtle">+{more}</span>}
+      </div>
+    );
   return (
     <div
       className={cn('flex min-w-0 items-center gap-1', nowrap ? 'flex-nowrap overflow-hidden' : 'flex-wrap', className)}
