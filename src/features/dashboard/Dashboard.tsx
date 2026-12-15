@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from 'recharts';
 import { DeliverableSummary } from './DeliverableSummary';
-import { AlarmClock, CheckCircle2, Clock4, FileStack, Gauge, Layers, ListTodo, PackageOpen, Plus, Printer, Scale, Table2, Timer, TrendingUp, X } from 'lucide-react';
+import { AlarmClock, CheckCircle2, ClipboardCheck, Clock4, FileStack, Gauge, Layers, ListTodo, PackageOpen, Plus, Printer, Scale, Table2, Timer, TrendingUp, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useApp } from '@/store';
 import { useDerivedMap, useTaskList } from '@/store/derived';
@@ -9,6 +9,7 @@ import { useUI } from '@/store/ui';
 import { navigate, openTask } from '@/app/router';
 import { bottlenecks, countBy, memberWorkload, workloadHint } from '@/domain/metrics';
 import { Avatar } from '@/components/Avatar';
+import { reviewQueue } from '@/domain/review';
 import { Button, Card, CardHeader, Segmented, Stat } from '@/components/ui/primitives';
 import { avgTurnarounds, throughput, turnaroundTrend } from './stats';
 import { axisProps, ChartTooltip, Legend, useChartColors } from './chartKit';
@@ -29,6 +30,7 @@ export default function Dashboard() {
   const setPresentation = useApp((s) => s.setPresentation);
   const tasks = useTaskList();
   const { map, today } = useDerivedMap();
+  const review = useMemo(() => reviewQueue(tasks, today), [tasks, today]);
   const c = useChartColors();
   const working = settings.workingDays;
   const unit = working ? ' wd' : ' d';
@@ -135,6 +137,20 @@ export default function Dashboard() {
           </Button>
         )}
       </div>
+
+      {!presentation && review.length > 0 && (
+        <button
+          onClick={() => navigate('my-day')}
+          data-testid="dashboard-review-banner"
+          className="mb-3 flex w-full items-center gap-2 rounded-xl bg-st-pink-bg px-3 py-2.5 text-left text-sm font-medium text-st-pink-fg ring-1 ring-inset ring-st-pink/30 hover:brightness-[0.98]"
+        >
+          <ClipboardCheck className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="flex-1">
+            <strong className="font-semibold">{review.length} waiting for your review</strong> · oldest sent {review[0].days} working days ago
+          </span>
+          <span className="text-xs font-semibold underline">Open review queue</span>
+        </button>
+      )}
 
       <Section id="kpis" active={sections[cycle] === 'kpis'}>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8" data-tour="kpis">

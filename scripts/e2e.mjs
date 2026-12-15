@@ -403,6 +403,52 @@ try {
     await c.close();
   }
 
+  // ---------- Phones: nothing widens the page (an overflow makes mobile browsers zoom out) ----------
+  {
+    const widths = [];
+    for (const u of ['Majd', 'Jomana']) {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const p = await c.newPage();
+      lastPage = p;
+      watch(p);
+      await p.goto(BASE);
+      await p.getByRole('button', { name: new RegExp(u) }).first().click();
+      await p.getByRole('button', { name: /Try with sample data/ }).first().click();
+      await p.getByText(/Imported 300 tasks/).first().waitFor({ timeout: 15000 });
+      await p.waitForTimeout(800);
+      for (const v of ['#my-day', '#tasks', '#board', '#calendar', '#dashboard', '#data']) {
+        await p.evaluate((h) => (location.hash = h), v);
+        await p.waitForTimeout(500);
+        const w = await p.evaluate(() => innerWidth);
+        if (w !== 390) widths.push(`${u} ${v}: ${w}px`);
+      }
+      await c.close();
+    }
+    check('Phone layout stays 390px wide on every main view (no zoom-out)', widths.length === 0, widths.join(', '));
+  }
+
+  // ---------- Supervisor = second reviewer: review queue on her home page ----------
+  {
+    const { ctx: c, page: p } = await start(browser, 'Jomana');
+    await p.goto(BASE);
+    await p.getByTestId('review-queue').waitFor({ timeout: 8000 });
+    const landed = (await p.evaluate(() => location.hash)).startsWith('#my-day');
+    const before = await kpi(p, 'Waiting for your review');
+    const item = p.getByTestId('review-item').first();
+    const name = (await item.getByTestId('review-product').textContent()).trim();
+    const s0 = await state(p);
+    const t0 = s0.tasks[await item.getAttribute('data-appid')];
+    await item.getByRole('button', { name: /Review done/ }).click();
+    await p.waitForTimeout(400);
+    const after = await kpi(p, 'Waiting for your review');
+    const t1 = (await state(p)).tasks[t0.appId];
+    const today = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+    const recorded = t1.m.srReceived?.date === today || Object.keys(t1.dl ?? {}).some((k) => t0.dl?.[k]?.status === 'In review' && t1.dl[k].status === 'In process' && t1.dl[k].reviewBackAt === today);
+    check('Supervisor lands on her second-review queue', landed && before > 0, `${before} waiting`);
+    check('“Review done” records the review and leaves the queue', after === before - 1 && recorded && t1.history.at(-1).by === 'Jomana Al Jazara', `${name}: ${before} → ${after}`);
+    await c.close();
+  }
+
   // ---------- New request: duplicate warning + deliverable quantities ----------
   {
     const { ctx: c, page: p } = await start(browser, 'Jomana');

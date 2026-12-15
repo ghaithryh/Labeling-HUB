@@ -20,10 +20,10 @@ interface Step {
 function stepsFor(sup: boolean, phone: boolean): Step[] {
   return [
     sup
-      ? { target: 'kpis', title: 'Your team at a glance', body: 'Headline numbers, workload per member and where tasks are waiting — Design, SR, PV, RA or us. Tap any bar to open that plan.' }
+      ? { target: 'needs-action', title: 'Your review queue', body: 'Work the team has sent you for second review (SR), oldest first. Open one to check it, then tap “Review done — today”: the date is recorded and the work goes back to the team. Ctrl/Cmd+Z undoes.' }
       : { target: 'kpis', title: 'This is your day', body: 'Your active, overdue and due-soon tasks. Every number is a shortcut — tap it to see the list behind it.' },
     sup
-      ? { target: phone ? undefined : 'sidebar', title: 'Every view, one plan', body: 'Team Plan for bulk edits, Board for stages, Calendar for deadlines. Members edit their own tasks; you assign, create and merge.' }
+      ? { target: phone ? undefined : 'sidebar', title: 'Every view, one plan', body: 'Dashboard for workload and bottlenecks, Team Plan for bulk edits, Board for stages, Calendar for deadlines. Members edit their own tasks; you review, assign, create and merge.' }
       : { target: 'needs-action', title: 'One tap to record progress', body: 'Tasks waiting on you, with the next step ready. Tap “— today” to record it; the stage, board and KPIs update instantly. Ctrl/Cmd+Z undoes.' },
     { target: 'search', title: 'Find anything', body: phone ? 'Search products, jump to overdue work or switch user from here.' : 'Press Ctrl/Cmd+K to jump to any product, filter overdue tasks or switch user. Press ? for all shortcuts.' },
     { target: 'user-chip', title: 'Who’s using this device', body: 'Your name is for convenience, not security. Switch user and theme here.' },

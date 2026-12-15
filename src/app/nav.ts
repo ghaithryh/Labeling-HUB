@@ -29,17 +29,28 @@ export function sidebarItems(user?: User): NavItem[] {
 
 export function bottomItems(user?: User): NavItem[] {
   const sup = isSupervisor(user);
-  return [
-    sup ? { view: 'dashboard', label: 'Dashboard', icon: LayoutDashboard } : { view: 'my-day', label: 'My Day', icon: Sun },
-    { view: 'tasks', label: 'Tasks', icon: ListChecks },
-    { view: 'board', label: 'Board', icon: KanbanSquare },
-    { view: 'calendar', label: 'Calendar', icon: CalendarDays },
-    { view: 'more', label: 'More', icon: MoreHorizontal },
-  ];
+  // Supervisor: My Day (her review queue) first, then the Dashboard; Board moves to More.
+  return sup
+    ? [
+        { view: 'my-day', label: 'My Day', icon: Sun },
+        { view: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { view: 'tasks', label: 'Tasks', icon: ListChecks },
+        { view: 'calendar', label: 'Calendar', icon: CalendarDays },
+        { view: 'more', label: 'More', icon: MoreHorizontal },
+      ]
+    : [
+        { view: 'my-day', label: 'My Day', icon: Sun },
+        { view: 'tasks', label: 'Tasks', icon: ListChecks },
+        { view: 'board', label: 'Board', icon: KanbanSquare },
+        { view: 'calendar', label: 'Calendar', icon: CalendarDays },
+        { view: 'more', label: 'More', icon: MoreHorizontal },
+      ];
 }
 
-export function homeView(user?: User): View {
-  return isSupervisor(user) ? 'dashboard' : 'my-day';
+/** Everyone lands on My Day. For the supervisor it opens with her second-review queue. */
+export function homeView(_user?: User): View {
+  void _user;
+  return 'my-day';
 }
 
 export const VIEW_TITLES: Record<View, string> = {

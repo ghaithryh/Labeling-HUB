@@ -20,6 +20,10 @@ import { copyText } from '@/lib/share';
 import { actions, followUpMessage } from '../product/taskActions';
 import { CurrentlyWorking } from './CurrentlyWorking';
 import { flattenDeliverables, WORKING_STATUSES } from '@/domain/deliverables';
+import { reviewQueue, reviewsDone } from '@/domain/review';
+import { SUPERVISOR } from '@/domain/types';
+import { ClipboardCheck } from 'lucide-react';
+import { ReviewQueue } from './ReviewQueue';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -69,6 +73,10 @@ export function MyDay() {
     return { active, overdue, dueWeek, waiting, doneMonth, docs, planned, atRisk, workingDl };
   }, [mine, map, today, all, sup, user]);
 
+  // The supervisor is the second reviewer: her queue is the team's work sent to SR.
+  const review = useMemo(() => (sup ? reviewQueue(all, today) : []), [sup, all, today]);
+  const reviewedWeek = useMemo(() => (sup ? reviewsDone(all, startOfWeek(today, 0), today) : 0), [sup, all, today]);
+
   const needsAction = useMemo(
     () =>
       mine
@@ -104,7 +112,18 @@ export function MyDay() {
     });
   }, [mine, map, today]);
 
-  const kpis = [
+  const reviewKpis = [
+    {
+      label: 'Waiting for your review',
+      value: review.length,
+      hint: review.length ? `oldest ${review[0].days} working days` : 'all reviewed',
+      icon: <ClipboardCheck className="h-4 w-4" />,
+      tone: 'brand' as const,
+      go: () => document.querySelector('[data-testid="review-queue"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    },
+    { label: 'Reviewed this week', value: reviewedWeek, icon: <CheckCircle2 className="h-4 w-4" />, tone: 'success' as const, go: () => undefined },
+  ];
+  const baseKpis = [
     { label: 'Active', value: k.active, icon: <Layers className="h-4 w-4" />, go: () => navigate('tasks', { query: { view: 'active' } }), tone: 'brand' as const },
     { label: 'Overdue', value: k.overdue, icon: <AlarmClock className="h-4 w-4" />, go: () => navigate('tasks', { query: { view: 'overdue' } }), tone: 'danger' as const },
     { label: `Due in ${settings.dueSoonDays} days`, value: k.dueWeek, icon: <CalendarClock className="h-4 w-4" />, go: () => navigate('tasks', { query: { flag: 'dueSoon' } }) },
@@ -125,6 +144,8 @@ export function MyDay() {
       go: () => document.querySelector('[data-testid="currently-working"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
     },
   ];
+  // Supervisor: review numbers first; "waiting on others" and "completed this month" live on the Dashboard.
+  const kpis = sup ? [...reviewKpis, ...baseKpis.filter((x) => x.label !== 'Waiting on others' && x.label !== 'Completed this month')] : baseKpis;
 
   return (
     <div className="mx-auto max-w-[1600px] px-3 pb-8 pt-4 sm:px-6 sm:pt-6">
@@ -135,7 +156,13 @@ export function MyDay() {
             {greeting()}, {first} <span className="inline-block origin-bottom-right motion-safe:animate-[pullHint_1.6s_ease-in-out_1]">👋</span>
           </h2>
           <p className="mt-1 text-sm text-fg-muted">
-            {needsAction.length ? `${needsAction.length} task${needsAction.length === 1 ? '' : 's'} need${needsAction.length === 1 ? 's' : ''} your action` : 'Nothing needs your action right now'}
+            {sup
+              ? review.length
+                ? `${review.length} item${review.length === 1 ? '' : 's'} waiting for your review`
+                : 'Nothing is waiting for your review'
+              : needsAction.length
+                ? `${needsAction.length} task${needsAction.length === 1 ? '' : 's'} need${needsAction.length === 1 ? 's' : ''} your action`
+                : 'Nothing needs your action right now'}
             {k.overdue ? ` · ${k.overdue} overdue` : ''}
             {sup ? ' · team-wide view' : ''}
           </p>
@@ -151,6 +178,9 @@ export function MyDay() {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        {sup ? (
+          <ReviewQueue items={review} map={map} first={first} />
+        ) : (
         <Card data-tour="needs-action">
           <CardHeader title="Needs your action" subtitle="Pending with Labeling · sorted by deadline" icon={<Zap className="h-4 w-4 text-brand-500" />} />
           <div className="p-2 sm:p-3">
@@ -194,16 +224,17 @@ export function MyDay() {
             )}
           </div>
         </Card>
+        )}
 
         <Card>
           <CardHeader title="Waiting on others" subtitle={`Follow up after ${settings.followUpDays} working days`} icon={<Clock4 className="h-4 w-4 text-st-pink" />} />
           <div className="space-y-3 p-3 sm:p-4">
-            {(['Design', 'SR', 'PV'] as const).map((party) => {
+            {(sup ? (['Design', 'PV'] as const) : (['Design', 'SR', 'PV'] as const)).map((party) => {
               const items = waitingGroups[party];
               return (
                 <div key={party}>
                   <div className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-fg-muted">
-                    <span>{party === 'Design' ? 'Design' : party === 'SR' ? 'Second Review (SR)' : 'PV'}</span>
+                    <span>{party === 'Design' ? 'Design' : party === 'SR' ? `Second review (SR) · ${SUPERVISOR.split(' ')[0]}` : 'PV'}</span>
                     <span className="tnum rounded-full bg-surface-2 px-1.5">{items.length}</span>
                   </div>
                   {items.length === 0 ? (
@@ -248,7 +279,7 @@ export function MyDay() {
 
       <Card className="mt-4">
         <CardHeader title="This week" subtitle="Deadlines Sunday → Saturday" icon={<CalendarClock className="h-4 w-4 text-fg-muted" />} action={<button className="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300" onClick={() => navigate('calendar')}>Open calendar</button>} />
-        <div className="-mx-1 flex snap-x gap-2 overflow-x-auto p-3 scrollbar-none sm:grid sm:grid-cols-7 sm:p-4">
+        <div className="relative -mx-1 flex snap-x gap-2 overflow-x-auto p-3 scrollbar-none sm:grid sm:grid-cols-7 sm:p-4">
           {week.map(({ date, tasks }) => {
             const isToday = date === today;
             const weekend = weekday(date) === 5 || weekday(date) === 6;
