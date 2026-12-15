@@ -1,5 +1,6 @@
 // Application store (zustand), persisted to IndexedDB. Every mutation goes through functions that
 // enforce permissions, record history (who/when/field/old/new) and push an undo entry.
+import { reviewDoneChanges, reviewItem } from '@/domain/review';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { applyChanges, type FieldChange } from '@/domain/changes';
@@ -44,6 +45,8 @@ interface Actions {
   setStatus: (appId: string, status: Status) => Result;
   /** Write one deliverable record (dl.<key>); undefined stops tracking it. Never touches other deliverables. */
   setDeliverable: (appId: string, key: DocKey, next: Deliverable | undefined, label?: string) => Result;
+  /** Second review done: SR response date + reviewed deliverables back to the team, one undo step. */
+  completeReview: (appId: string) => Result;
   addNote: (appId: string, text: string) => Result;
   deleteNote: (appId: string, noteId: string) => Result;
   addReviewRound: (appId: string) => Result;
@@ -195,6 +198,15 @@ export const useApp = create<AppState>()(
           const task = get().tasks[appId];
           if (!user || !task) return { ok: false, reason: 'Not available' };
           return commit(appId, stepChanges(task, steps, value, todayISO()), user, label ?? 'Milestone');
+        },
+
+        completeReview: (appId) => {
+          const user = requireUser();
+          const task = get().tasks[appId];
+          if (!user || !task) return { ok: false, reason: 'Not available' };
+          const item = reviewItem(task, todayISO());
+          if (!item) return { ok: false, reason: 'Nothing is waiting for review on this task' };
+          return commit(appId, reviewDoneChanges(item, todayISO(), user, now()), user, 'Second review done');
         },
 
         setDeliverable: (appId, key, next, label) => {

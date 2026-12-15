@@ -36,8 +36,10 @@ import { Button, Pill, Select, Textarea, EmptyState } from '@/components/ui/prim
 import { Tooltip } from '@/components/ui/overlays';
 import { toast } from '@/components/ui/toast';
 import { canEditTask, isSupervisor, viewOnlyReason } from '@/domain/permissions';
+import { reviewItem } from '@/domain/review';
+import { CheckCheck, ClipboardCheck } from 'lucide-react';
 import { fieldLabel } from '@/domain/changes';
-import { formatDate, localTimeLabel, relativeDays } from '@/domain/dates';
+import { formatDate, localTimeLabel, relativeDays, todayISO } from '@/domain/dates';
 import { DOC_KEYS, DOC_LABELS, MEMBERS, STATUSES, type HistoryEntry, type Status, type Task } from '@/domain/types';
 import { closeTask, openTask, taskLink } from '@/app/router';
 import { copyText } from '@/lib/share';
@@ -262,6 +264,7 @@ export function ProductPage({ appId, onClose, variant }: { appId: string; onClos
   const dlp = deliverableProgress(task);
   const editable = canEditTask(user, task) && !presentation;
   const sup = isSupervisor(user) && !presentation;
+  const reviewNow = sup ? reviewItem(task, todayISO()) : null;
   const reason = viewOnlyReason(user, task);
   const idx = navList.indexOf(appId);
   const prev = idx > 0 ? navList[idx - 1] : undefined;
@@ -340,6 +343,19 @@ export function ProductPage({ appId, onClose, variant }: { appId: string; onClos
           {task.priority && <Pill tone="coral">Priority {task.priority}</Pill>}
           {d.pendingWith && !d.finished && <span className="text-xs text-fg-muted">Pending with <strong className="font-semibold text-fg">{d.pendingWith}</strong></span>}
         </div>
+        {sup && reviewNow && (
+          <div role="note" data-testid="review-banner" className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-st-pink-bg px-3 py-2 text-xs font-medium text-st-pink-fg ring-1 ring-inset ring-st-pink/30">
+            <ClipboardCheck className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <strong className="font-semibold">Waiting for your second review</strong>
+              {reviewNow.sentOn ? ` · sent ${formatDate(reviewNow.sentOn)} (${reviewNow.days} working days)` : ''}
+              {reviewNow.deliverables.length ? ` · ${reviewNow.deliverables.map((x) => x.type).join(', ')}` : ''}
+            </span>
+            <Button size="sm" variant="primary" onClick={() => actions.reviewDone(task)}>
+              <CheckCheck className="h-4 w-4" /> Review done — today
+            </Button>
+          </div>
+        )}
         {d.cmcFlag && (
           <div role="note" className="mt-3 flex items-start gap-2 rounded-xl bg-st-orange-bg px-3 py-2 text-xs font-medium text-st-orange-fg ring-1 ring-inset ring-st-orange/30">
             <TriangleAlert className="mt-px h-4 w-4 shrink-0" aria-hidden />

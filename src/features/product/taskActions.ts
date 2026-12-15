@@ -37,6 +37,12 @@ export const actions = {
   note(task: Task, text: string) {
     return feedback(useApp.getState().addNote(task.appId, text), 'Note added');
   },
+  reviewDone(task: Task) {
+    const r = useApp.getState().completeReview(task.appId);
+    const after = useApp.getState().tasks[task.appId];
+    const stage = after ? STAGE_LABEL[deriveStage(after).stage] : '';
+    return feedback(r, `Second review done: ${task.productName}`, stage ? `Now: ${stage}` : undefined);
+  },
   round(task: Task) {
     return feedback(useApp.getState().addReviewRound(task.appId), 'New review round started', 'Previous mockup/SR/PV dates archived');
   },
@@ -59,6 +65,6 @@ export function taskSummary(t: Task): string {
 }
 
 export function followUpMessage(t: Task, party: string, since?: string): string {
-  const what = party === 'Design' ? 'mockup' : party === 'SR' ? 'SR review' : party === 'PV' ? 'PV review' : 'SR/PV review';
+  const what = party === 'Design' ? 'mockup' : party === 'SR' ? 'second review (SR)' : party === 'PV' ? 'PV review' : 'SR/PV review';
   return `Hi, kindly any update on the ${t.productName} (${t.countries.join(', ') || '—'}) ${what} sent on ${since ? formatDMY(since) : '—'}?`;
 }

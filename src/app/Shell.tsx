@@ -236,7 +236,7 @@ export function Shell({ view, children, wide }: { view: View; children: React.Re
       <Sidebar view={view} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar view={view} />
-        <main id="main" className={cn('min-h-0 flex-1', wide ? 'overflow-hidden' : 'overflow-y-auto overflow-x-hidden scrollbar-thin')}>
+        <main id="main" className={cn('relative min-h-0 flex-1', wide ? 'overflow-hidden' : 'overflow-y-auto overflow-x-hidden scrollbar-thin')}>
           {children}
         </main>
         <div className="h-[calc(64px+env(safe-area-inset-bottom))] shrink-0 sm:hidden" aria-hidden />

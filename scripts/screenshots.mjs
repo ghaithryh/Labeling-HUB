@@ -44,7 +44,9 @@ async function session(browser, size, scheme, user) {
 async function audit(page, label) {
   const r = await page.evaluate(() => {
     const vw = window.innerWidth;
-    const overflow = document.documentElement.scrollWidth > vw + 1;
+    // Compare with the device width too: on phones an overflowing element makes the browser zoom
+    // out, which widens innerWidth itself (so scrollWidth vs innerWidth alone misses it).
+    const overflow = document.documentElement.scrollWidth > vw + 1 || vw > screen.width + 1;
     const small = [];
     for (const el of document.querySelectorAll('main button, main a[href], main [role="button"], main select, main input:not([type="checkbox"]), nav button')) {
       const b = el.getBoundingClientRect();
